@@ -33,14 +33,20 @@ public class SymmetricKeyCryptoSpecTest {
         return new Date().getTime() + 3600 * 1000;
     }
 
+    // toJSONObject() does not keep key order, so compare the parsed values.
+    private static JSONObject parse(String json) throws Exception {
+        return (JSONObject) new JSONParser().parse(json);
+    }
+
     @Test
-    public void macSha256() {
+    public void macSha256() throws Exception {
         SymmetricKeyCryptoSpec spec = SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:SHA256");
         Assert.assertTrue(spec.hasMac());
         Assert.assertEquals(32, spec.getMacKeySize());
         Assert.assertEquals("AES-128-CBC:SHA256", spec.toSpecString());
-        Assert.assertEquals("{\"cipher\":\"AES-128-CBC\",\"mac\":\"SHA256\"}",
-                spec.toJSONObject().toString());
+        JSONObject json = parse(spec.toJSONObject().toString());
+        Assert.assertEquals("AES-128-CBC", json.get("cipher"));
+        Assert.assertEquals("SHA256", json.get("mac"));
     }
 
     @Test
@@ -51,10 +57,10 @@ public class SymmetricKeyCryptoSpecTest {
         Assert.assertEquals(16, spec.getCipherKeySize());
         Assert.assertEquals("AES-128-CTR:NONE", spec.toSpecString());
         // This JSON is what Auth sends to entities as the session key's cryptoSpec.
-        String json = spec.toJSONObject().toString();
-        Assert.assertEquals("{\"cipher\":\"AES-128-CTR\",\"mac\":\"NONE\"}", json);
-        SymmetricKeyCryptoSpec fromJson =
-                SymmetricKeyCryptoSpec.fromJSONObject((JSONObject) new JSONParser().parse(json));
+        JSONObject json = parse(spec.toJSONObject().toString());
+        Assert.assertEquals("AES-128-CTR", json.get("cipher"));
+        Assert.assertEquals("NONE", json.get("mac"));
+        SymmetricKeyCryptoSpec fromJson = SymmetricKeyCryptoSpec.fromJSONObject(json);
         Assert.assertEquals("AES-128-CTR:NONE", fromJson.toSpecString());
     }
 
