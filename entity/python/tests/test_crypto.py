@@ -67,7 +67,6 @@ class PublicKeyCryptoTests(unittest.TestCase):
             auth=AuthInfo(id=101, host="127.0.0.1", port=21900, public_key_path=None),
             session=SessionConfig(
                 protocol="TCP",
-                encryption_mode="AES_128_CBC",
                 distribution_encryption_mode="AES_128_CBC",
             ),
             purposes=[],

@@ -48,7 +48,6 @@ class IoTAuthContextTests(unittest.TestCase):
             'entityInfo.purpose={"group":"Servers"}',
             "entityInfo.number_key=3",
             "authInfo.id=101",
-            "sessionKey.encryptionMode=AES_128_CBC",
             "authInfo.pubkey.path=auth.pem",
             "entityInfo.privkey.path=entity.pem",
             "auth.ip.address=127.0.0.1",

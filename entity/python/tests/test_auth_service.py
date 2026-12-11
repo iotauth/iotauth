@@ -16,10 +16,12 @@ from iotauth import (
 from iotauth.auth_service import (
     request_session_keys,
 )
+from iotauth.exceptions import SerializationError
 from iotauth.protocol import (
     IoTSPFrame,
     MessageType,
     parse_frame,
+    parse_session_key_response_payload,
     serialize_buffered_string,
     serialize_frame,
 )
@@ -40,7 +42,6 @@ def config(purposes=None, permanent_distribution_key=False):
         auth=AuthInfo(id=101, host="127.0.0.1", port=21900, public_key_path=None),
         session=SessionConfig(
             protocol="TCP",
-            encryption_mode="AES_128_CBC",
             distribution_encryption_mode="AES_128_CBC",
             permanent_distribution_key=permanent_distribution_key,
         ),
@@ -68,21 +69,24 @@ def auth_hello(auth_id=101):
     return frame(MessageType.AUTH_HELLO, encode_uint_be(auth_id, 4) + AUTH_NONCE)
 
 
-def session_key_record(key_id=b"12345678"):
+def session_key_record(key_id=b"12345678", mac_key=b"m" * 32):
     return (
         key_id
         + encode_uint_be(0xFFFFFFFFFFFF, 6)
         + encode_uint_be(60000, 6)
         + b"\x10"
         + b"c" * 16
-        + b"\x20"
-        + b"m" * 32
+        + bytes([len(mac_key)])
+        + mac_key
     )
 
 
-def session_key_response_payload(entity_nonce=ENTITY_NONCE):
+def session_key_response_payload(entity_nonce=ENTITY_NONCE, crypto_spec="{}", mac_key=b"m" * 32):
     return (
-        entity_nonce + serialize_buffered_string("{}") + encode_uint_be(1, 4) + session_key_record()
+        entity_nonce
+        + serialize_buffered_string(crypto_spec)
+        + encode_uint_be(1, 4)
+        + session_key_record(mac_key=mac_key)
     )
 
 
@@ -117,6 +121,28 @@ class AuthServiceTests(unittest.TestCase):
         sent = parse_frame(fake.sent[0])
         self.assertEqual(sent.message_type, MessageType.SESSION_KEY_REQ_IN_PUB_ENC)
         self.assertEqual(sent.payload, b"public-protected")
+
+    def test_session_keys_follow_auth_crypto_spec(self):
+        session = config().session
+        cases = [
+            ("{}", b"m" * 32, "AES_128_CBC", True),
+            ('{"cipher":"AES-128-CTR","mac":"SHA256"}', b"m" * 32, "AES_128_CTR", True),
+            ('{"cipher":"AES-128-GCM"}', b"m" * 32, "AES_128_GCM", True),
+            ('{"cipher":"AES-128-CBC","mac":"NONE"}', b"", "AES_128_CBC", False),
+        ]
+        for crypto_spec, mac_key, encryption_mode, hmac_enabled in cases:
+            with self.subTest(crypto_spec=crypto_spec):
+                payload = session_key_response_payload(crypto_spec=crypto_spec, mac_key=mac_key)
+                key = parse_session_key_response_payload(payload, session).session_keys[0]
+                self.assertEqual(key.encryption_mode, encryption_mode)
+                self.assertEqual(key.hmac_enabled, hmac_enabled)
+
+    def test_unsupported_auth_crypto_spec_is_rejected(self):
+        for crypto_spec in ('{"mac":"MD5"}', '{"cipher":"DES"}'):
+            with self.subTest(crypto_spec=crypto_spec):
+                payload = session_key_response_payload(crypto_spec=crypto_spec)
+                with self.assertRaisesRegex(SerializationError, "Unsupported"):
+                    parse_session_key_response_payload(payload, config().session)
 
     def test_session_key_response_adds_keys_to_cache(self):
         key = DistributionKey(

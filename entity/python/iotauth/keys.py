@@ -19,8 +19,9 @@ class SessionKey:
         mac_key: Message-authentication key, or ``None`` when HMAC is disabled.
         abs_validity: Absolute expiration time in milliseconds since the epoch.
         rel_validity: Validity duration in milliseconds after first use.
-        encryption_mode: Configured symmetric encryption mode.
-        hmac_enabled: Whether messages require HMAC authentication.
+        encryption_mode: Encryption mode from Auth's cryptoSpec.
+        hmac_enabled: Whether messages require HMAC authentication; false when
+            Auth's cryptoSpec has ``"mac": "NONE"``.
         permanent_distribution_key: Whether Auth issued the key through
             permanent distribution-key mode.
         first_use_ms: First-use time used to evaluate relative validity.
