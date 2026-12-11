@@ -10,7 +10,7 @@ Based on Ambient Sound*, USENIX Security 2015). Known deviations are listed
 below and recorded in every result (`deviations` field).
 
 It is a **separate mechanism** from the existing acoustic keyed-echo
-(`entity/c/ultrasonic_com`), which it does not replace. It does **not** play any
+(`entity/c/physical/ultrasonic_com`), which it does not replace. It does **not** play any
 chirp or random sound (no DoubleEcho / Listening-Watch); comparison is on
 naturally occurring ambient audio only.
 
