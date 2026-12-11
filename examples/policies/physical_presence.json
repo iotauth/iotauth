@@ -11,12 +11,20 @@
     "IsDelegated": 0,
     "Challenges": {
       "PhysicalPresenceRequirements": [
-        "HUMAN_PRESENCE",
         "PROXIMITY"
       ],
+      "RequesterLocalChecks": [
+        "HUMAN_PRESENCE"
+      ],
+      "TargetLocalChecks": [
+        "TEMPERATURE_CHECK",
+        "HUMIDITY_CHECK"
+      ],
       "PhysicalPresenceFreshnessMs": {
-        "HUMAN_PRESENCE": 1000,
-        "PROXIMITY": 30000
+        "PROXIMITY": 30000,
+        "HUMAN_PRESENCE": 5000,
+        "TEMPERATURE_CHECK": 60000,
+        "HUMIDITY_CHECK": 60000
       }
     }
   },
@@ -31,11 +39,11 @@
     "Expiration": "Infinity",
     "IsDelegated": 0,
     "Challenges": {
-      "PhysicalPresenceRequirements": [
+      "RequesterLocalChecks": [
         "HUMAN_PRESENCE"
       ],
       "PhysicalPresenceFreshnessMs": {
-        "HUMAN_PRESENCE": 1000
+        "HUMAN_PRESENCE": 5000
       }
     }
   }

@@ -1,7 +1,10 @@
 #!/bin/bash
 
 # ==============================================================================
-# Simple Test Script for Step 1: Robot -> Auth Server (Feasible Challenge Matcher)
+# Physical presence demo on localhost: Auth (feasible challenge matcher) issues
+# keys with a verification plan; the Robot runs its local and cooperative checks
+# against the Locker. Expects the auth-server jar and the entity/c physical
+# presence examples (build/robot, build/locker) to be built already.
 # ==============================================================================
 
 set -e
@@ -22,15 +25,18 @@ cleanup() {
         kill -9 "$LOCKER_PID" 2>/dev/null || true
     fi
     pkill -f auth-server-jar-with-dependencies 2>/dev/null || true
-    pkill -f "build/locker" 2>/dev/null || true
-    pkill -f robot 2>/dev/null || true
+    pkill -f "\./locker \.\./locker\.config" 2>/dev/null || true
+    pkill -f "\./robot \.\./robot\.config" 2>/dev/null || true
 }
 trap cleanup EXIT
 
 # Kill any existing auth-server, locker, or robot processes before start
 pkill -f auth-server-jar-with-dependencies 2>/dev/null || true
-pkill -f "build/locker" 2>/dev/null || true
-pkill -f robot 2>/dev/null || true
+pkill -f "\./locker \.\./locker\.config" 2>/dev/null || true
+pkill -f "\./robot \.\./robot\.config" 2>/dev/null || true
+
+# The Robot's HUMAN_PRESENCE check runs python3 -m human_presence.
+export PYTHONPATH="$PROJ_ROOT/entity/python${PYTHONPATH:+:$PYTHONPATH}"
 
 PASSWORD="testpassword"
 GRAPH_FILE="configs/physical_presence.graph"

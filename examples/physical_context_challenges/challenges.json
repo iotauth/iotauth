@@ -5,30 +5,14 @@
       "topology": "LOCAL",
       "methods": [
         {
-          "id": "DUMMY",
-          "requirements": {},
-          "parameters": {}
-        },
-        {
-          "id": "CAMERA",
+          "id": "CAMERA_PERSON",
           "requirements": {
             "requester": {
               "sensors": ["CAMERA"]
             }
           },
           "parameters": {
-            "max_human": 1
-          }
-        },
-        {
-          "id": "THERMAL_CAMERA",
-          "requirements": {
-            "requester": {
-              "sensors": ["THERMAL_CAMERA"]
-            }
-          },
-          "parameters": {
-            "max_human": 1
+            "min_confidence": "0.5"
           }
         }
       ]
@@ -38,11 +22,6 @@
       "topology": "MUTUAL",
       "methods": [
         {
-          "id": "DUMMY",
-          "requirements": {},
-          "parameters": {}
-        },
-        {
           "id": "IR",
           "requirements": {
             "requester": {
@@ -50,14 +29,32 @@
               "actuators": ["IR"]
             },
             "target": {
-              "actuators": ["IR"],
-              "sensors": ["IR"]
+              "sensors": ["IR"],
+              "actuators": ["IR"]
             }
           },
           "parameters": {
             "rounds": 128,
             "success_threshold": 0.8,
-            "max_delay_us": 1000
+            "max_delay_us": 1300
+          }
+        },
+        {
+          "id": "LIFI",
+          "requirements": {
+            "requester": {
+              "sensors": ["LiFi"],
+              "actuators": ["LiFi"]
+            },
+            "target": {
+              "sensors": ["LiFi"],
+              "actuators": ["LiFi"]
+            }
+          },
+          "parameters": {
+            "rounds": 128,
+            "success_threshold": 0.8,
+            "max_delay_us": 2000
           }
         },
         {
@@ -73,8 +70,8 @@
             }
           },
           "parameters": {
-            "max_response_us": 10000000,
-            "response_timeout_ms": 10000
+            "max_response_us": 2500000,
+            "response_timeout_ms": 5000
           }
         },
         {
@@ -130,6 +127,99 @@
             "samples": 20,
             "interval_ms": 100
           }
+        },
+        {
+          "id": "DUMMY",
+          "requirements": {},
+          "parameters": {}
+        }
+      ]
+    },
+    {
+      "id": "POSITION_IN_REGION",
+      "topology": "ANCHORED",
+      "methods": [
+        {
+          "id": "UWB_POSITION",
+          "requirements": {
+            "requester": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            },
+            "target": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            }
+          },
+          "parameters": {
+            "anchors": [
+              {"x_cm": 0, "y_cm": 0},
+              {"x_cm": 84, "y_cm": -89},
+              {"x_cm": 84, "y_cm": 97}
+            ],
+            "expected": {"x_cm": 107, "y_cm": 41},
+            "tolerance_cm": 50,
+            "samples": 15,
+            "timeout_ms": 8000
+          }
+        }
+      ]
+    },
+    {
+      "id": "SHARED_ACOUSTIC_ENVIRONMENT",
+      "topology": "MUTUAL",
+      "methods": [
+        {
+          "id": "AMBIENT_AUDIO",
+          "requirements": {
+            "requester": {
+              "sensors": ["Microphone"]
+            },
+            "target": {
+              "sensors": ["Microphone"]
+            }
+          },
+          "parameters": {
+            "recording_ms": 3000,
+            "similarity_threshold_milli": 300,
+            "max_lag_ms": 150,
+            "min_power_dbfs": -55
+          }
+        }
+      ]
+    },
+    {
+      "id": "TEMPERATURE_CHECK",
+      "topology": "LOCAL",
+      "methods": [
+        {
+          "id": "THERMOMETER",
+          "requirements": {
+            "target": {
+              "sensors": ["THERMOMETER"]
+            }
+          },
+          "parameters": {
+            "min_temperature_celsius": 18,
+            "max_temperature_celsius": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "HUMIDITY_CHECK",
+      "topology": "LOCAL",
+      "methods": [
+        {
+          "id": "HUMIDITY",
+          "requirements": {
+            "target": {
+              "sensors": ["Humidity"]
+            }
+          },
+          "parameters": {
+            "min_humidity": 30
+          }
         }
       ]
     },
@@ -141,62 +231,6 @@
           "id": "TCP",
           "requirements": {},
           "parameters": {}
-        },
-        {
-          "id": "IR",
-          "requirements": {
-            "requester": {
-              "actuators": ["IR"]
-            },
-            "target": {
-              "sensors": ["IR"]
-            }
-          },
-          "parameters": {}
-        },
-        {
-          "id": "ULTRASOUND",
-          "requirements": {
-            "requester": {
-              "actuators": ["UltraSound"]
-            },
-            "target": {
-              "sensors": ["UltraSound"]
-            }
-          },
-          "parameters": {}
-        },
-        {
-          "id": "BLE",
-          "requirements": {
-            "requester": {
-              "sensors": ["BLE"],
-              "actuators": ["BLE"]
-            },
-            "target": {
-              "sensors": ["BLE"],
-              "actuators": ["BLE"]
-            }
-          },
-          "parameters": {}
-        }
-      ]
-    },
-    {
-      "id": "TEMPERATURE_CHECK",
-      "topology": "LOCAL",
-      "methods": [
-        {
-          "id": "THERMOMETER",
-          "requirements": {
-            "requester": {
-              "sensors": ["THERMOMETER"]
-            }
-          },
-          "parameters": {
-            "min_temperature_celsius": 18,
-            "max_temperature_celsius": 30
-          }
         }
       ]
     }
