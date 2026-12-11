@@ -14,12 +14,15 @@ of the file. Both formats return the same typed ``EntityConfig`` dataclasses.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .exceptions import ConfigError
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_PROTOCOLS = {"TCP"}
 SUPPORTED_ENCRYPTION_MODES = {"AES_128_CBC", "AES_128_CTR", "AES_128_GCM"}
@@ -28,7 +31,6 @@ REQUIRED_KEYS = {
     "entityInfo.name",
     "entityInfo.number_key",
     "authInfo.id",
-    "sessionKey.encryptionMode",
     "auth.ip.address",
     "auth.port.number",
     "entity.server.ip.address",
@@ -43,7 +45,6 @@ RSA_CREDENTIAL_KEYS = {
 
 OPTIONAL_KEYS = {
     "entityInfo.purpose",
-    "HmacMode",
     "PermanentDistKeyMode",
     "distKey.encryptionMode",
     "distKey.cipherkey.path",
@@ -54,6 +55,13 @@ OPTIONAL_KEYS = {
     "distkey.validity",
     "fileSystemManager.ip.address",
     "fileSystemManager.port.number",
+}
+
+# The session key's cipher and MAC come from Auth's cryptoSpec. These keys are
+# still accepted so existing configs load, but they are ignored with a warning.
+UNUSED_KEYS = {
+    "sessionKey.encryptionMode",
+    "HmacMode",
 }
 
 
@@ -86,12 +94,14 @@ class TargetServer:
 
 @dataclass(frozen=True)
 class SessionConfig:
-    """Transport and cryptographic settings used for secure sessions."""
+    """Transport and distribution-key settings used for secure sessions.
+
+    The session key's cipher and MAC are not configured here: they come from
+    the cryptoSpec Auth sends with each session key.
+    """
 
     protocol: str
-    encryption_mode: str
     distribution_encryption_mode: str
-    hmac_enabled: bool = True
     permanent_distribution_key: bool = False
 
 
@@ -245,11 +255,11 @@ def _load_json_config(config_path: Path, text: str, *, validate_paths: bool) -> 
         else None
     )
 
-    session_crypto = _require(crypto_info, "sessionCryptoSpec", "cryptoInfo")
+    session_crypto = crypto_info.get("sessionCryptoSpec") or {}
+    for unused in ("cipher", "mac"):
+        if unused in session_crypto:
+            _warn_unused_key(f"cryptoInfo.sessionCryptoSpec.{unused}")
     dist_crypto = _require(crypto_info, "distributionCryptoSpec", "cryptoInfo")
-
-    session_cipher_raw = _require(session_crypto, "cipher", "cryptoInfo.sessionCryptoSpec")
-    encryption_mode = _normalize_cipher(session_cipher_raw, "cryptoInfo.sessionCryptoSpec.cipher")
 
     dist_cipher_raw = _require(dist_crypto, "cipher", "cryptoInfo.distributionCryptoSpec")
     distribution_encryption_mode = _normalize_cipher(
@@ -322,9 +332,7 @@ def _load_json_config(config_path: Path, text: str, *, validate_paths: bool) -> 
         ),
         session=SessionConfig(
             protocol=protocol,
-            encryption_mode=encryption_mode,
             distribution_encryption_mode=distribution_encryption_mode,
-            hmac_enabled=True,
             permanent_distribution_key=permanent_dist_key,
         ),
         purposes=purposes,
@@ -396,14 +404,11 @@ def _load_properties_config(config_path: Path, text: str, *, validate_paths: boo
         supported = ", ".join(sorted(SUPPORTED_PROTOCOLS))
         raise ConfigError(f"Unsupported network.protocol {protocol!r}; supported: {supported}")
 
-    encryption_mode = _parse_encryption_mode(raw, "sessionKey.encryptionMode")
     distribution_encryption_mode = (
         _parse_encryption_mode(raw, "distKey.encryptionMode")
         if "distKey.encryptionMode" in raw
-        else encryption_mode
+        else "AES_128_CBC"
     )
-
-    hmac_enabled = _parse_on_off(raw.get("HmacMode", "on"), "HmacMode")
 
     auth_public_key = (
         _resolve_path(
@@ -452,9 +457,7 @@ def _load_properties_config(config_path: Path, text: str, *, validate_paths: boo
         ),
         session=SessionConfig(
             protocol=protocol,
-            encryption_mode=encryption_mode,
             distribution_encryption_mode=distribution_encryption_mode,
-            hmac_enabled=hmac_enabled,
             permanent_distribution_key=permanent_dist_key,
         ),
         purposes=purposes,
@@ -500,8 +503,19 @@ def _read_properties_text(config_path: Path, text: str) -> dict[str, str]:
     return result
 
 
+def _warn_unused_key(key: str) -> None:
+    logger.warning(
+        "Config %s is no longer used: the session key's cipher and MAC come from Auth. "
+        "Remove this line.",
+        key,
+    )
+
+
 def _reject_unknown_keys(raw: dict[str, str]) -> None:
     for key in raw:
+        if key in UNUSED_KEYS:
+            _warn_unused_key(key)
+            continue
         if key in REQUIRED_KEYS or key in RSA_CREDENTIAL_KEYS or key in OPTIONAL_KEYS:
             continue
         if _is_target_server_key(key):

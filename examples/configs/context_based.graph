@@ -34,10 +34,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [],
 			"targetServerInfoList": [
 				{"name": "net1.server", "host": "localhost", "port": 21100, "group": "Servers"}
@@ -69,10 +65,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "localhost",
 			"backupToAuthIds": []
 		},
@@ -86,10 +78,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.AdminClient",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -109,10 +97,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.AdminServer",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},

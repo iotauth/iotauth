@@ -16,6 +16,8 @@ GEN_CRED_CONFIG=true
 GEN_AUTH_DB=true
 # Remove files after DB generation
 REMOVE_FILES_AFTER_DB_GEN=true
+# Generate session key policies without a MAC
+NO_HMAC=false
 
 # parsing command line arguments
 # -n for number of nets, -d for DB protection method and -a for host port assignment
@@ -52,6 +54,9 @@ do
 			CHALLENGES_FILE="$2"
 			shift
 		;;
+		-nh|--no-hmac)
+			NO_HMAC=true
+		;;
 		*)
 			# unknown option
 		;;
@@ -75,12 +80,16 @@ if [ "$SHOW_HELP" = true ] ; then
 	echo "                                  If provided, only the policies defined in the file"
 	echo "                                  will be generated instead of the default policies."
 	echo "  -ch,--challenges <file>         Path to physical context challenges JSON file."
+	echo "  -nh,--no-hmac                   Make every session key policy use no MAC"
+	echo "                                  (cipher only, e.g. AES-128-CBC:NONE)."
+	echo "                                  Distribution keys keep their MAC."
 	echo "  -h,--help                       Show this help."
 	exit 1
 fi
 
 echo "Example generation options:"
 echo GRAPH_FILE  = $GRAPH_FILE
+echo NO_HMAC     = $NO_HMAC
 
 # if required npm modules do not exist
 if [ ! -d "node_modules/readline-sync" ] ||  [ ! -d "node_modules/JSON2" ]; then
@@ -108,14 +117,17 @@ if [ "$GEN_CRED_CONFIG" = true ] ; then
 		echo "[Error] Script finished with problems! entityConfigGenerator.js failed. exiting..." ; exit 1
 	fi
 	echo "Generating Auth configuration files..."
-	AUTH_CONFIG_CMD="node authConfigGenerator.js \"$GRAPH_FILE\""
+	AUTH_CONFIG_ARGS=()
 	if [ -n "$POLICY_FILE" ]; then
-		AUTH_CONFIG_CMD="$AUTH_CONFIG_CMD --policy \"$POLICY_FILE\""
+		AUTH_CONFIG_ARGS+=(--policy "$POLICY_FILE")
 	fi
 	if [ -n "$CHALLENGES_FILE" ]; then
-		AUTH_CONFIG_CMD="$AUTH_CONFIG_CMD --challenges \"$CHALLENGES_FILE\""
+		AUTH_CONFIG_ARGS+=(--challenges "$CHALLENGES_FILE")
 	fi
-	eval $AUTH_CONFIG_CMD
+	if [ "$NO_HMAC" = true ] ; then
+		AUTH_CONFIG_ARGS+=(--no-hmac)
+	fi
+	node authConfigGenerator.js "$GRAPH_FILE" "${AUTH_CONFIG_ARGS[@]}"
 	if [ $? -ne 0  ] ; then
 		echo "[Error] Script finished with problems! authConfigGenerator.js failed. exiting..." ; exit 1
 	fi

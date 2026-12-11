@@ -34,10 +34,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [],
 			"resources": {
 				"sensors": ["LiFi", "IR", "UltraSound", "BLE", "CAMERA", "UWB", "WiFi", "Microphone"],
@@ -58,10 +54,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.Robot2",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -89,10 +81,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "127.0.0.1",
 			"backupToAuthIds": [],
 			"resources": {
@@ -111,10 +99,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.Locker2",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},

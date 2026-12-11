@@ -375,6 +375,8 @@ def parse_session_key_response_payload(
     except json.JSONDecodeError:
         crypto_spec = crypto_spec_string
 
+    encryption_mode, hmac_enabled = session_key_modes(crypto_spec)
+
     if offset + 4 > len(view):
         raise SerializationError("Session key response is missing key count")
     session_key_count = decode_uint_be(view[offset : offset + 4])
@@ -382,7 +384,13 @@ def parse_session_key_response_payload(
 
     session_keys: list[SessionKey] = []
     for _ in range(session_key_count):
-        key, consumed = parse_session_key_record(view, offset, session_config)
+        key, consumed = parse_session_key_record(
+            view,
+            offset,
+            session_config,
+            encryption_mode=encryption_mode,
+            hmac_enabled=hmac_enabled,
+        )
         session_keys.append(key)
         offset += consumed
 
@@ -444,8 +452,43 @@ def parse_distribution_key_record(
         raise SerializationError(str(exc)) from exc
 
 
+_SESSION_CIPHERS = {
+    "AES-128-CBC": "AES_128_CBC",
+    "AES-192-CBC": "AES_128_CBC",
+    "AES-256-CBC": "AES_128_CBC",
+    "AES-128-CTR": "AES_128_CTR",
+    "AES-128-GCM": "AES_128_GCM",
+}
+
+
+def session_key_modes(crypto_spec: dict[str, Any] | str) -> tuple[str, bool]:
+    """Return the session key's ``(encryption_mode, hmac_enabled)`` from Auth.
+
+    Session keys always follow the cryptoSpec Auth sends with them, as in the
+    C API: ``"mac": "NONE"`` turns the HMAC off, and a missing cipher or MAC
+    means AES-128-CBC or SHA256.
+
+    Raises:
+        SerializationError: If the cryptoSpec names an unsupported cipher or MAC.
+    """
+
+    spec = crypto_spec if isinstance(crypto_spec, dict) else {}
+    cipher = spec.get("cipher", "AES-128-CBC")
+    if cipher not in _SESSION_CIPHERS:
+        raise SerializationError(f"Unsupported cipher in Auth's cryptoSpec: {cipher!r}")
+    mac = spec.get("mac", "SHA256")
+    if mac not in {"SHA256", "NONE"}:
+        raise SerializationError(f"Unsupported MAC in Auth's cryptoSpec: {mac!r}")
+    return _SESSION_CIPHERS[cipher], mac != "NONE"
+
+
 def parse_session_key_record(
-    data: Buffer, offset: int, session_config: SessionConfig
+    data: Buffer,
+    offset: int,
+    session_config: SessionConfig,
+    *,
+    encryption_mode: str = "AES_128_CBC",
+    hmac_enabled: bool = True,
 ) -> tuple[SessionKey, int]:
     """Parse one session-key record.
 
@@ -453,6 +496,8 @@ def parse_session_key_record(
         data: Buffer containing a session-key record.
         offset: Index at which the record begins.
         session_config: Settings assigned to the parsed key.
+        encryption_mode: Encryption mode from Auth's cryptoSpec.
+        hmac_enabled: Whether Auth's cryptoSpec has a MAC.
 
     Returns:
         A ``(session_key, bytes_consumed)`` tuple.
@@ -486,8 +531,8 @@ def parse_session_key_record(
             mac_key=mac_key,
             abs_validity=abs_validity,
             rel_validity=rel_validity,
-            encryption_mode=session_config.encryption_mode,
-            hmac_enabled=session_config.hmac_enabled,
+            encryption_mode=encryption_mode,
+            hmac_enabled=hmac_enabled,
             permanent_distribution_key=session_config.permanent_distribution_key,
         )
     except KeyCacheError as exc:

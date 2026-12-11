@@ -57,6 +57,13 @@ if (challengeIdx !== -1) {
     console.log("Loaded physical challenges from:", challengesFile);
 }
 
+// With --no-hmac, every session key policy uses no MAC (e.g. AES-128-CBC:NONE).
+// Entities follow the cryptoSpec Auth sends with each session key.
+const noHmac = process.argv.includes("--no-hmac");
+if (noHmac) {
+    console.log("Session key policies will use no MAC (--no-hmac).");
+}
+
 // basic directories
 const EXAMPLES_DIR = process.cwd() + '/';
 process.chdir('..');
@@ -378,6 +385,11 @@ function generateCommunicationPolicyTables() {
         var p = policyList[i];
         if (p.Challenges && !p.Context) {
             p.Context = JSON.stringify(p.Challenges);
+        }
+    }
+    if (noHmac) {
+        for (const policy of policyList) {
+            policy.SessionCryptoSpec = policy.SessionCryptoSpec.split(':')[0] + ':NONE';
         }
     }
     for (var i = 0; i < authList.length; i++) {

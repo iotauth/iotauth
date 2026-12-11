@@ -24,7 +24,6 @@ class LoadConfigTests(unittest.TestCase):
                         'entityInfo.purpose={"group":"Servers"}',
                         "entityInfo.number_key=3",
                         "authInfo.id=101",
-                        "sessionKey.encryptionMode=AES_128_CBC",
                         "authInfo.pubkey.path=auth.pem",
                         "entityInfo.privkey.path=entity.pem",
                         "auth.ip.address=127.0.0.1",
@@ -44,8 +43,7 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.auth.port, 21900)
             self.assertEqual(config.num_keys, 3)
             self.assertEqual(config.session.protocol, "TCP")
-            self.assertEqual(config.session.encryption_mode, "AES_128_CBC")
-            self.assertTrue(config.session.hmac_enabled)
+            self.assertEqual(config.session.distribution_encryption_mode, "AES_128_CBC")
             self.assertFalse(config.session.permanent_distribution_key)
             self.assertEqual(config.purposes, [{"group": "Servers"}])
             self.assertEqual(config.targets[0].host, "127.0.0.1")
@@ -81,6 +79,17 @@ class LoadConfigTests(unittest.TestCase):
             self.assertIsNone(config.auth.public_key_path)
             self.assertIsNone(config.entity.private_key_path)
 
+    def test_session_cipher_and_mac_keys_are_ignored_with_warning(self):
+        # The session key's cipher and MAC come from Auth, so these old keys
+        # are accepted but have no effect.
+        with self.assertLogs("iotauth.config", level="WARNING") as logs:
+            config = self._load_minimal_config(
+                override={"sessionKey.encryptionMode": "AES_128_GCM", "HmacMode": "off"}
+            )
+        self.assertEqual(len(logs.output), 2)
+        self.assertIn("HmacMode is no longer used", "\n".join(logs.output))
+        self.assertEqual(config.session.distribution_encryption_mode, "AES_128_CBC")
+
     def _load_minimal_config(self, purpose_line=None, override=None, skip=None):
         with TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -109,7 +118,6 @@ class LoadConfigTests(unittest.TestCase):
             "entityInfo.name": "net1.client",
             "entityInfo.number_key": "3",
             "authInfo.id": "101",
-            "sessionKey.encryptionMode": "AES_128_CBC",
             "authInfo.pubkey.path": "auth.pem",
             "entityInfo.privkey.path": "entity.pem",
             "auth.ip.address": "127.0.0.1",
