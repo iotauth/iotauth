@@ -29,6 +29,33 @@ public class FeasibleChallengeMatcher {
     private static final Logger logger = LoggerFactory.getLogger(FeasibleChallengeMatcher.class);
 
     /**
+     * The checks and, for each, the methods the endpoints implement. IDs match exactly (no case
+     * folding). A policy naming another check is rejected, and a catalog method outside this
+     * list is never selected, so no plan skips the per-method validation and gating below.
+     * DUMMY is accepted for every physical check but is never evidence on the endpoints.
+     */
+    private static final Map<String, Set<String>> KNOWN_METHODS;
+    static {
+        Map<String, Set<String>> m = new HashMap<>();
+        m.put("PROXIMITY", new HashSet<>(Arrays.asList(
+                "IR", "LIFI", "ULTRASOUND", "BLE_RSSI", "UWB", "WIFI_RSSI", "QR", "DUMMY")));
+        m.put("POSITION_IN_REGION", new HashSet<>(Arrays.asList("UWB_POSITION", "DUMMY")));
+        m.put("SHARED_ACOUSTIC_ENVIRONMENT", new HashSet<>(Arrays.asList("AMBIENT_AUDIO", "DUMMY")));
+        m.put("HUMAN_PRESENCE", new HashSet<>(Arrays.asList("CAMERA_PERSON", "DUMMY")));
+        m.put("TEMPERATURE_CHECK", new HashSet<>(Arrays.asList("THERMOMETER", "DUMMY")));
+        m.put("HUMIDITY_CHECK", new HashSet<>(Arrays.asList("HUMIDITY", "DUMMY")));
+        m.put("HANDSHAKE_TRANSPORT", new HashSet<>(Collections.singletonList("TCP")));
+        KNOWN_METHODS = Collections.unmodifiableMap(m);
+    }
+
+    /** Rejects a policy check ID the endpoints do not implement (e.g. "proximity"). */
+    private static void requireKnownCheck(Object checkID) {
+        if (!(checkID instanceof String) || "HANDSHAKE_TRANSPORT".equals(checkID)
+                || !KNOWN_METHODS.containsKey(checkID))
+            throw new IllegalArgumentException("Unknown physical presence check: " + checkID);
+    }
+
+    /**
      * Computes the verification plan JSON object for a session key request.
      *
      * @param requestingEntity    Registered entity object for requester retrieved from Auth DB.
@@ -116,6 +143,7 @@ public class FeasibleChallengeMatcher {
                 for (Object item : (JSONArray) reqObj) {
                     if (!(item instanceof String) || requiredChecks.contains(item))
                         throw new IllegalArgumentException("Invalid or duplicate physical presence check: " + item);
+                    requireKnownCheck(item);
                     requiredChecks.add((String) item);
                 }
             }
@@ -153,6 +181,7 @@ public class FeasibleChallengeMatcher {
             for (Object item : (JSONArray) tlcObj) {
                 if (!(item instanceof String))
                     throw new IllegalArgumentException("Invalid TargetLocalChecks entry: " + item);
+                requireKnownCheck(item);
                 String checkID = (String) item;
                 if (requiredChecks.contains(checkID))
                     throw new IllegalArgumentException(
@@ -181,6 +210,7 @@ public class FeasibleChallengeMatcher {
             for (Object item : (JSONArray) rlcObj) {
                 if (!(item instanceof String))
                     throw new IllegalArgumentException("Invalid RequesterLocalChecks entry: " + item);
+                requireKnownCheck(item);
                 String checkID = (String) item;
                 if (requiredChecks.contains(checkID))
                     throw new IllegalArgumentException(
@@ -204,7 +234,7 @@ public class FeasibleChallengeMatcher {
         // or more entities, decide the transport that will actually carry the SST handshake
         // (SKEY_HANDSHAKE_1/2/3) with them -- e.g. plain TCP for now, or a physical channel like IR
         // or ultrasound once implemented. This is a separate decision from physical presence
-        // verification (e.g. CO_LOCATION): the two can select different methods, even though both
+        // verification (e.g. PROXIMITY): the two can select different methods, even though both
         // draw on the same requester/target capabilities.
         if (!targetEntities.isEmpty()) {
             JSONObject handshakeTransport = computeCheckResult("HANDSHAKE_TRANSPORT", challengeDefinitions,
@@ -225,7 +255,7 @@ public class FeasibleChallengeMatcher {
 
     /**
      * Selects the highest-priority feasible method (m_i*) for a single check from the catalog.
-     * @param checkID Check to look up, e.g. "CO_LOCATION" or "HANDSHAKE_TRANSPORT".
+     * @param checkID Check to look up, e.g. "PROXIMITY" or "HANDSHAKE_TRANSPORT".
      * @param challengeDefinitions List of physical challenge definitions retrieved from Auth DB.
      * @param effectiveReqSensors Effective requester sensors (registered intersect runtime).
      * @param effectiveReqActuators Effective requester actuators (registered intersect runtime).
@@ -256,16 +286,25 @@ public class FeasibleChallengeMatcher {
                     for (Object mObj : methodsArray) {
                         JSONObject method = (JSONObject) mObj;
                         String methodID = (String) method.get("id");
+                        if (!KNOWN_METHODS.get(checkID).contains(methodID)) {
+                            logger.warn("[FeasibleChallengeMatcher] Skipping unknown method {} for check {}",
+                                    methodID, checkID);
+                            continue;
+                        }
                         JSONObject reqs = (JSONObject) method.get("requirements");
 
-                        if ("PROXIMITY".equals(checkID) && "IR".equals(methodID)) {
+                        // IR and LiFi run the same mutual HK exchange (physical_com/hk.c on the
+                        // endpoints), so they share its parameters; each endpoint needs both a
+                        // transmitter and a receiver for the medium.
+                        if ("PROXIMITY".equals(checkID) && ("IR".equals(methodID) || "LIFI".equals(methodID))) {
+                            String medium = "IR".equals(methodID) ? "IR" : "LiFi";
                             validateIRParameters((JSONObject) method.get("parameters"));
-                            if (!effectiveReqSensors.contains("IR") || !effectiveReqActuators.contains("IR")
+                            if (!effectiveReqSensors.contains(medium) || !effectiveReqActuators.contains(medium)
                                     || targetEntities.isEmpty()) continue;
                             boolean allDuplex = true;
                             for (RegisteredEntity target : targetEntities) {
-                                allDuplex &= parseResourcesFromEntity(target, "sensors").contains("IR")
-                                        && parseResourcesFromEntity(target, "actuators").contains("IR");
+                                allDuplex &= parseResourcesFromEntity(target, "sensors").contains(medium)
+                                        && parseResourcesFromEntity(target, "actuators").contains(medium);
                             }
                             if (!allDuplex) continue;
                         }
@@ -522,7 +561,8 @@ public class FeasibleChallengeMatcher {
      * BLE RSSI settings, for RSSI taken from advertising packets that answer a fresh challenge:
      * min_rssi_dbm (PASS when an endpoint's median RSSI is at least this, -127..20 dBm), samples
      * (advertising reports per endpoint, 1..100) and timeout_ms (to collect them, 1..60000). All
-     * must be JSON integers. Mirrors ble_adv_rssi_plan_config() on the endpoints.
+     * must be JSON integers, plus the optional "timing" object (see validateRssiTiming). Mirrors
+     * ble_adv_rssi_plan_config() and rssi_timing_plan_config() on the endpoints.
      */
     public static void validateBleRssiParameters(JSONObject parameters) {
         if (parameters == null) throw new IllegalArgumentException("Missing BLE RSSI parameters");
@@ -534,12 +574,14 @@ public class FeasibleChallengeMatcher {
         long m = (Long) minRssi, n = (Long) samples, t = (Long) timeout;
         if (m < -127 || m > 20 || n < 1 || n > 100 || t < 1 || t > 60000)
             throw new IllegalArgumentException("Invalid BLE RSSI min_rssi_dbm, samples or timeout_ms");
+        validateRssiTiming(parameters.get("timing"), "BLE RSSI");
     }
 
     /**
      * Wi-Fi RSSI settings: min_rssi_dbm (-127..20 dBm), samples (RSSI reads per endpoint,
-     * 1..1000) and interval_ms (between reads, 0..1000). All must be JSON integers. Mirrors
-     * rssi_plan_config() on the endpoints.
+     * 1..1000) and interval_ms (between reads, 0..1000). All must be JSON integers, plus the
+     * optional "timing" object (see validateRssiTiming). Mirrors rssi_plan_config() and
+     * rssi_timing_plan_config() on the endpoints.
      */
     public static void validateWifiRssiParameters(JSONObject parameters) {
         validateRssiParameters(parameters, "Wi-Fi RSSI");
@@ -555,12 +597,8 @@ public class FeasibleChallengeMatcher {
     private static final char[] WIFI_PW_ALPHABET =
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789".toCharArray();
 
-    /** A fresh SSID (e.g. "iotauth-ab12cd34") for one authorized execution.
-     *  Relay-experiment only: WIFI_FIXED_SSID pins a fixed SSID so pre-standing
-     *  relay nodes can match the measurement link. Unset in normal operation. */
+    /** A fresh SSID (e.g. "iotauth-ab12cd34") for one authorized execution. */
     private static String generateWifiSsid() {
-        String fixed = System.getenv("WIFI_FIXED_SSID");
-        if (fixed != null && !fixed.isEmpty()) return fixed;
         StringBuilder sb = new StringBuilder("iotauth-");
         for (int i = 0; i < 8; i++) {
             sb.append(WIFI_SSID_ALPHABET[WIFI_RANDOM.nextInt(WIFI_SSID_ALPHABET.length)]);
@@ -568,12 +606,8 @@ public class FeasibleChallengeMatcher {
         return sb.toString();
     }
 
-    /** A fresh 24-character WPA2 passphrase for one authorized execution.
-     *  Relay-experiment only: WIFI_FIXED_PASS pins a fixed passphrase to match a
-     *  pre-standing relay measurement link. Unset in normal operation. */
+    /** A fresh 24-character WPA2 passphrase for one authorized execution. */
     private static String generateWifiPassword() {
-        String fixed = System.getenv("WIFI_FIXED_PASS");
-        if (fixed != null && !fixed.isEmpty()) return fixed;
         StringBuilder sb = new StringBuilder(24);
         for (int i = 0; i < 24; i++) {
             sb.append(WIFI_PW_ALPHABET[WIFI_RANDOM.nextInt(WIFI_PW_ALPHABET.length)]);
@@ -598,6 +632,40 @@ public class FeasibleChallengeMatcher {
         long m = (Long) minRssi, n = (Long) samples, i = (Long) interval;
         if (m < -127 || m > 20 || n < 1 || n > 1000 || i < 0 || i > 1000)
             throw new IllegalArgumentException("Invalid " + name + " min_rssi_dbm, samples or interval_ms");
+        validateRssiTiming(parameters.get("timing"), name);
+    }
+
+    /**
+     * The optional "timing" object of WIFI_RSSI and BLE_RSSI: an authenticated response-time
+     * check over the measurement link after the RSSI sampling. mode is "measure" or "enforce",
+     * rounds 1..128, recv_timeout_us 1..60,000,000, and deadline_us 1..recv_timeout_us (required
+     * for enforce, optional for measure). Without "timing" the method is RSSI only. Both
+     * endpoints read these values from the plan, so they always run the same exchange.
+     */
+    private static void validateRssiTiming(Object timingObj, String name) {
+        if (timingObj == null) return;
+        if (!(timingObj instanceof JSONObject))
+            throw new IllegalArgumentException(name + " timing must be an object");
+        JSONObject timing = (JSONObject) timingObj;
+        Object mode = timing.get("mode");
+        if (!"measure".equals(mode) && !"enforce".equals(mode))
+            throw new IllegalArgumentException(name + " timing mode must be measure or enforce");
+        Object rounds = timing.get("rounds");
+        Object timeout = timing.get("recv_timeout_us");
+        Object deadline = timing.get("deadline_us");
+        if (!(rounds instanceof Long) || !(timeout instanceof Long)
+                || (deadline != null && !(deadline instanceof Long)))
+            throw new IllegalArgumentException(
+                    name + " timing needs integer rounds, recv_timeout_us and deadline_us");
+        long r = (Long) rounds, t = (Long) timeout;
+        if (r < 1 || r > 128 || t < 1 || t > 60_000_000L)
+            throw new IllegalArgumentException("Invalid " + name + " timing rounds or recv_timeout_us");
+        if (deadline == null) {
+            if ("enforce".equals(mode))
+                throw new IllegalArgumentException(name + " timing enforce needs deadline_us");
+        } else if ((Long) deadline < 1 || (Long) deadline > t) {
+            throw new IllegalArgumentException("Invalid " + name + " timing deadline_us");
+        }
     }
 
     /** Largest freshness bound a policy may set; the endpoints apply the same limit. */
@@ -686,12 +754,12 @@ public class FeasibleChallengeMatcher {
     }
 
     /**
-     * Helper method to lookup a physical challenge definition by check ID (case-insensitive).
+     * Helper method to lookup a physical challenge definition by check ID (exact match).
      */
     private static PhysicalChallengeTable findChallengeDefinition(List<PhysicalChallengeTable> defs, String checkID) {
         if (defs == null) return null;
         for (PhysicalChallengeTable def : defs) {
-            if (checkID.equalsIgnoreCase(def.getCheckID())) {
+            if (checkID.equals(def.getCheckID())) {
                 return def;
             }
         }

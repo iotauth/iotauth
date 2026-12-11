@@ -24,16 +24,16 @@ public class UltrasoundEchoPlanTest {
                             String params) {
         CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
                 .setSessionCryptoSpec("AES-128-CBC:SHA256")
-                .setContext("{\"PhysicalPresenceRequirements\":[\"CO_LOCATION\"],"
-                        + "\"PhysicalPresenceFreshnessMs\":{\"CO_LOCATION\":10000}}"));
-        PhysicalChallengeTable echo = new PhysicalChallengeTable().setCheckID("CO_LOCATION").setTopology("MUTUAL")
+                .setContext("{\"PhysicalPresenceRequirements\":[\"PROXIMITY\"],"
+                        + "\"PhysicalPresenceFreshnessMs\":{\"PROXIMITY\":10000}}"));
+        PhysicalChallengeTable echo = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
                 // Empty catalog requirements must not bypass the mutual capability checks.
                 .setMethods("[{\"id\":\"ULTRASOUND\",\"requirements\":{},\"parameters\":" + params + "}]");
         return FeasibleChallengeMatcher.computeFeasibleChallenges(requester, runtime, targets, policy,
                 Collections.singletonList(echo));
     }
     private Object selected(JSONObject plan) {
-        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("CO_LOCATION")).get("selectedMethod");
+        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("PROXIMITY")).get("selectedMethod");
     }
 
     @Test public void requiresMicAndSpeakerAtBothEndsAndExactlyOneTarget() throws Exception {

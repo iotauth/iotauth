@@ -24,16 +24,16 @@ public class IRPhysicalPlanTest {
     private JSONObject plan(RegisteredEntity requester, JSONObject runtime, List<RegisteredEntity> targets) {
         CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
                 .setSessionCryptoSpec("AES-128-CBC:SHA256")
-                .setContext("{\"PhysicalPresenceRequirements\":[\"CO_LOCATION\"],"
-                        + "\"PhysicalPresenceFreshnessMs\":{\"CO_LOCATION\":10000}}"));
-        PhysicalChallengeTable ir = new PhysicalChallengeTable().setCheckID("CO_LOCATION").setTopology("MUTUAL")
+                .setContext("{\"PhysicalPresenceRequirements\":[\"PROXIMITY\"],"
+                        + "\"PhysicalPresenceFreshnessMs\":{\"PROXIMITY\":10000}}"));
+        PhysicalChallengeTable ir = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
                 // Empty catalog requirements must not bypass the mutual IR capability checks.
                 .setMethods("[{\"id\":\"IR\",\"requirements\":{},\"parameters\":{\"rounds\":32,\"success_threshold\":0.8,\"max_delay_us\":1000}}]");
         return FeasibleChallengeMatcher.computeFeasibleChallenges(requester, runtime, targets, policy,
                 Collections.singletonList(ir));
     }
     private Object selected(JSONObject plan) {
-        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("CO_LOCATION")).get("selectedMethod");
+        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("PROXIMITY")).get("selectedMethod");
     }
     @Test public void requiresTransmitterAndReceiverAtEachEndpoint() throws Exception {
         RegisteredEntity a = entity("robot", true, true), b = entity("locker", true, true);

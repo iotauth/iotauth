@@ -23,16 +23,16 @@ public class WifiRssiPlanTest {
                             String params) {
         CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
                 .setSessionCryptoSpec("AES-128-CBC:SHA256")
-                .setContext("{\"PhysicalPresenceRequirements\":[\"CO_LOCATION\"],"
-                        + "\"PhysicalPresenceFreshnessMs\":{\"CO_LOCATION\":10000}}"));
-        PhysicalChallengeTable wifi = new PhysicalChallengeTable().setCheckID("CO_LOCATION").setTopology("MUTUAL")
+                .setContext("{\"PhysicalPresenceRequirements\":[\"PROXIMITY\"],"
+                        + "\"PhysicalPresenceFreshnessMs\":{\"PROXIMITY\":10000}}"));
+        PhysicalChallengeTable wifi = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
                 // Empty catalog requirements must not bypass the mutual capability checks.
                 .setMethods("[{\"id\":\"WIFI_RSSI\",\"requirements\":{},\"parameters\":" + params + "}]");
         return FeasibleChallengeMatcher.computeFeasibleChallenges(requester, runtime, targets, policy,
                 Collections.singletonList(wifi));
     }
     private Object selected(JSONObject plan) {
-        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("CO_LOCATION")).get("selectedMethod");
+        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("PROXIMITY")).get("selectedMethod");
     }
 
     @Test public void requiresWifiAtBothEndsAndExactlyOneTarget() throws Exception {
@@ -73,5 +73,38 @@ public class WifiRssiPlanTest {
         }
         try { FeasibleChallengeMatcher.validateWifiRssiParameters(null); fail("null"); }
         catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void carriesTimingToBothEndpoints() throws Exception {
+        RegisteredEntity robot = entity("robot", true, true), locker = entity("locker", true, true);
+        String timing = "{\"mode\":\"enforce\",\"rounds\":20,\"recv_timeout_us\":500000,\"deadline_us\":1100}";
+        JSONObject method = (JSONObject) selected(plan(robot, null, Collections.singletonList(locker),
+                "{\"min_rssi_dbm\":-60,\"samples\":20,\"interval_ms\":100,\"timing\":" + timing + "}"));
+        assertEquals(json(timing), ((JSONObject) method.get("parameters")).get("timing"));
+    }
+
+    @Test public void validatesTiming() throws Exception {
+        String base = "{\"min_rssi_dbm\":-60,\"samples\":20,\"interval_ms\":100,\"timing\":";
+        FeasibleChallengeMatcher.validateWifiRssiParameters(json(base
+                + "{\"mode\":\"enforce\",\"rounds\":128,\"recv_timeout_us\":60000000,\"deadline_us\":60000000}}"));
+        FeasibleChallengeMatcher.validateWifiRssiParameters(json(base
+                + "{\"mode\":\"measure\",\"rounds\":1,\"recv_timeout_us\":1}}"));
+        String[] invalid = {
+            // Enforce without a deadline would reject every response.
+            "{\"mode\":\"enforce\",\"rounds\":20,\"recv_timeout_us\":500000}",
+            "{\"mode\":\"enforce\",\"rounds\":20,\"recv_timeout_us\":1000,\"deadline_us\":1001}",
+            "{\"mode\":\"measure\",\"rounds\":20,\"recv_timeout_us\":500000,\"deadline_us\":0}",
+            "{\"mode\":\"disabled\",\"rounds\":20,\"recv_timeout_us\":500000}",
+            "{\"rounds\":20,\"recv_timeout_us\":500000}",
+            "{\"mode\":\"measure\",\"rounds\":0,\"recv_timeout_us\":500000}",
+            "{\"mode\":\"measure\",\"rounds\":129,\"recv_timeout_us\":500000}",
+            "{\"mode\":\"measure\",\"rounds\":20}",
+            "{\"mode\":\"measure\",\"rounds\":20,\"recv_timeout_us\":60000001}",
+            "{\"mode\":\"measure\",\"rounds\":\"20\",\"recv_timeout_us\":500000}",
+            "\"enforce\""};
+        for (String s : invalid) {
+            try { FeasibleChallengeMatcher.validateWifiRssiParameters(json(base + s + "}")); fail(s); }
+            catch (IllegalArgumentException expected) { /* no key should be issued */ }
+        }
     }
 }

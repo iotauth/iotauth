@@ -651,12 +651,25 @@ public abstract class EntityConnectionHandler {
                 CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
                         requestingEntity, reqPurpose, purpose, requestContext, currentTime);
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
+                // The policy, not the request, decides whether physical checks apply: a Group
+                // request without "resources" must not skip them.
+                if (hasPhysicalPresenceChecks(communicationPolicy)) {
+                    if (reqPurpose.getTargetType() != CommunicationTargetType.TARGET_GROUP) {
+                        throw new PhysicalVerificationPlanException(
+                                "Physical presence checks are not supported for target type "
+                                + reqPurpose.getTargetType());
+                    }
+                    List<RegisteredEntity> targetEntities =
+                            server.getRegisteredEntitiesByGroup((String) reqPurpose.getTarget());
+                    cryptoSpec = cryptoSpecWithPhysicalPlan(
+                            requestingEntity, null, targetEntities, communicationPolicy);
+                }
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
                         new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
                 getLogger().debug("numKeys {}", sessionKeyReq.getNumKeys());
                 sessionKeyList = server.generateSessionKeys(requestingEntity.getName(),
-                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose);
+                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose, cryptoSpec);
                 break;
             }
             case TARGET_GROUP_WITH_RESOURCE: {
@@ -668,15 +681,8 @@ public abstract class EntityConnectionHandler {
                 // mechanism), so that no session key is issued when the plan cannot be constructed.
                 String targetGroup = (String) reqPurpose.getTarget();
                 List<RegisteredEntity> targetEntities = server.getRegisteredEntitiesByGroup(targetGroup);
-                String challengeJson = determinePhysicalVerificationChallenge(
+                cryptoSpec = cryptoSpecWithPhysicalPlan(
                         requestingEntity, requestResources, targetEntities, communicationPolicy);
-
-                cryptoSpec = communicationPolicy.getSessionCryptoSpec();
-                if (!challengeJson.isEmpty()) {
-                    cryptoSpec = new SymmetricKeyCryptoSpec(
-                            cryptoSpec.getCipherAlgorithm(), cryptoSpec.getCipherKeySize(),
-                            cryptoSpec.getMacAlgorithm(), challengeJson);
-                }
 
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
@@ -702,15 +708,8 @@ public abstract class EntityConnectionHandler {
                         ? server.getRegisteredEntity(targetEntityName) : null;
                 List<RegisteredEntity> targetEntities = (targetEntity != null)
                         ? Collections.singletonList(targetEntity) : Collections.emptyList();
-                String challengeJson = determinePhysicalVerificationChallenge(
+                cryptoSpec = cryptoSpecWithPhysicalPlan(
                         requestingEntity, requestResources, targetEntities, communicationPolicy);
-
-                cryptoSpec = communicationPolicy.getSessionCryptoSpec();
-                if (!challengeJson.isEmpty()) {
-                    cryptoSpec = new SymmetricKeyCryptoSpec(
-                            cryptoSpec.getCipherAlgorithm(), cryptoSpec.getCipherKeySize(),
-                            cryptoSpec.getMacAlgorithm(), challengeJson);
-                }
 
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
@@ -897,6 +896,47 @@ public abstract class EntityConnectionHandler {
     }
 
     /**
+     * Whether the policy's context asks for any physical presence check (required, target-local
+     * or requester-local). A context that does not parse counts as asking, so the matcher
+     * rejects it instead of the checks being skipped.
+     */
+    private static boolean hasPhysicalPresenceChecks(CommunicationPolicy policy) {
+        String context = policy.getContext();
+        if (context == null || context.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            Object parsed = new JSONParser().parse(context);
+            if (!(parsed instanceof JSONObject)) {
+                return true;
+            }
+            JSONObject contextObj = (JSONObject) parsed;
+            return contextObj.containsKey("PhysicalPresenceRequirements")
+                    || contextObj.containsKey("TargetLocalChecks")
+                    || contextObj.containsKey("RequesterLocalChecks");
+        } catch (ParseException e) {
+            return true;
+        }
+    }
+
+    /**
+     * The policy's session crypto spec carrying the physical verification plan for this request.
+     * The plan is constructed before any key is generated, so no session key is issued when it
+     * cannot be constructed.
+     */
+    private SymmetricKeyCryptoSpec cryptoSpecWithPhysicalPlan(
+            RegisteredEntity requestingEntity,
+            JSONObject requestResources,
+            List<RegisteredEntity> targetEntities,
+            CommunicationPolicy communicationPolicy) throws PhysicalVerificationPlanException, SQLException {
+        String challengeJson = determinePhysicalVerificationChallenge(
+                requestingEntity, requestResources, targetEntities, communicationPolicy);
+        SymmetricKeyCryptoSpec spec = communicationPolicy.getSessionCryptoSpec();
+        return new SymmetricKeyCryptoSpec(spec.getCipherAlgorithm(), spec.getCipherKeySize(),
+                spec.getMacAlgorithm(), challengeJson);
+    }
+
+    /**
      * Determine structured physical presence challenge JSON for a session key request, given the
      * resolved set of target entities (a whole group, a single named entity, or none for a solo
      * action).
@@ -908,19 +948,15 @@ public abstract class EntityConnectionHandler {
      * @return Formatted Challenge JSON string.
      * @throws PhysicalVerificationPlanException If a required physical presence check has no feasible
      * verification mechanism, so the verification plan cannot be constructed.
+     * @throws SQLException If the physical challenge catalog cannot be read.
      */
     private String determinePhysicalVerificationChallenge(
             RegisteredEntity requestingEntity,
             JSONObject requestResources,
             List<RegisteredEntity> targetEntities,
-            CommunicationPolicy communicationPolicy) throws PhysicalVerificationPlanException {
+            CommunicationPolicy communicationPolicy) throws PhysicalVerificationPlanException, SQLException {
 
-        List<PhysicalChallengeTable> physicalChallenges = null;
-        try {
-            physicalChallenges = server.getPhysicalChallenges();
-        } catch (SQLException e) {
-            getLogger().error("Failed to query physical challenges from DB: {}", e.getMessage());
-        }
+        List<PhysicalChallengeTable> physicalChallenges = server.getPhysicalChallenges();
 
         JSONObject feasibleSet = FeasibleChallengeMatcher.computeFeasibleChallenges(
                 requestingEntity, requestResources, targetEntities,

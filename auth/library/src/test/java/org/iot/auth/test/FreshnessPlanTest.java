@@ -21,7 +21,7 @@ public class FreshnessPlanTest {
         CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
                 .setSessionCryptoSpec("AES-128-CBC:SHA256").setContext(context));
         // A catalog entry trying to set its own freshness must not override the policy's bound.
-        PhysicalChallengeTable wifi = new PhysicalChallengeTable().setCheckID("CO_LOCATION").setTopology("MUTUAL")
+        PhysicalChallengeTable wifi = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
                 .setMethods("[{\"id\":\"WIFI_RSSI\",\"requirements\":{},\"freshness_ms\":600000,"
                         + "\"parameters\":{\"min_rssi_dbm\":-60,\"samples\":20,\"interval_ms\":100}}]");
         PhysicalChallengeTable human = new PhysicalChallengeTable().setCheckID("HUMAN_PRESENCE").setTopology("LOCAL")
@@ -41,49 +41,81 @@ public class FreshnessPlanTest {
     }
 
     @Test public void carriesEachPolicyBoundUnchanged() throws Exception {
-        JSONObject p = plan(ctx("[\"HUMAN_PRESENCE\",\"CO_LOCATION\"]",
-                "{\"HUMAN_PRESENCE\":1000,\"CO_LOCATION\":10000}"), null);
-        assertEquals(10000L, check(p, "CO_LOCATION").get("freshness_ms"));
+        JSONObject p = plan(ctx("[\"HUMAN_PRESENCE\",\"PROXIMITY\"]",
+                "{\"HUMAN_PRESENCE\":1000,\"PROXIMITY\":10000}"), null);
+        assertEquals(10000L, check(p, "PROXIMITY").get("freshness_ms"));
         assertEquals(1000L, check(p, "HUMAN_PRESENCE").get("freshness_ms"));
         // Outside the method's parameters, which stay as the catalog gave them.
-        JSONObject params = (JSONObject)((JSONObject)check(p, "CO_LOCATION").get("selectedMethod")).get("parameters");
+        JSONObject params = (JSONObject)((JSONObject)check(p, "PROXIMITY").get("selectedMethod")).get("parameters");
         assertFalse(params.containsKey("freshness_ms"));
         // Both range limits are accepted.
-        assertEquals(1L, check(plan(ctx("[\"CO_LOCATION\"]", "{\"CO_LOCATION\":1}"), null),
-                "CO_LOCATION").get("freshness_ms"));
-        assertEquals(600000L, check(plan(ctx("[\"CO_LOCATION\"]", "{\"CO_LOCATION\":600000}"), null),
-                "CO_LOCATION").get("freshness_ms"));
+        assertEquals(1L, check(plan(ctx("[\"PROXIMITY\"]", "{\"PROXIMITY\":1}"), null),
+                "PROXIMITY").get("freshness_ms"));
+        assertEquals(600000L, check(plan(ctx("[\"PROXIMITY\"]", "{\"PROXIMITY\":600000}"), null),
+                "PROXIMITY").get("freshness_ms"));
     }
 
     @Test public void requesterInputCannotSetTheBound() throws Exception {
         JSONObject runtime = json("{\"sensors\":[\"WiFi\"],\"actuators\":[\"WiFi\"],\"freshness_ms\":600000,"
-                + "\"PhysicalPresenceFreshnessMs\":{\"CO_LOCATION\":600000}}");
-        JSONObject p = plan(ctx("[\"CO_LOCATION\"]", "{\"CO_LOCATION\":5000}"), runtime);
-        assertEquals(5000L, check(p, "CO_LOCATION").get("freshness_ms"));
+                + "\"PhysicalPresenceFreshnessMs\":{\"PROXIMITY\":600000}}");
+        JSONObject p = plan(ctx("[\"PROXIMITY\"]", "{\"PROXIMITY\":5000}"), runtime);
+        assertEquals(5000L, check(p, "PROXIMITY").get("freshness_ms"));
     }
 
     @Test public void rejectsMissingOrInvalidBounds() {
-        String req = "[\"CO_LOCATION\"]";
+        String req = "[\"PROXIMITY\"]";
         rejected("{\"PhysicalPresenceRequirements\":" + req + "}");                // no map: no default
         rejected(ctx(req, "{}"));
         rejected(ctx(req, "{\"HUMAN_PRESENCE\":1000}"));                          // other check only
-        rejected(ctx(req, "{\"CO_LOCATION\":0}"));
-        rejected(ctx(req, "{\"CO_LOCATION\":-1}"));
-        rejected(ctx(req, "{\"CO_LOCATION\":600001}"));
-        rejected(ctx(req, "{\"CO_LOCATION\":1000.5}"));
-        rejected(ctx(req, "{\"CO_LOCATION\":\"1000\"}"));
-        rejected(ctx(req, "{\"CO_LOCATION\":null}"));
+        rejected(ctx(req, "{\"PROXIMITY\":0}"));
+        rejected(ctx(req, "{\"PROXIMITY\":-1}"));
+        rejected(ctx(req, "{\"PROXIMITY\":600001}"));
+        rejected(ctx(req, "{\"PROXIMITY\":1000.5}"));
+        rejected(ctx(req, "{\"PROXIMITY\":\"1000\"}"));
+        rejected(ctx(req, "{\"PROXIMITY\":null}"));
         rejected(ctx(req, "[1000]"));
         // Every required check needs its own bound.
-        rejected(ctx("[\"HUMAN_PRESENCE\",\"CO_LOCATION\"]", "{\"CO_LOCATION\":1000}"));
+        rejected(ctx("[\"HUMAN_PRESENCE\",\"PROXIMITY\"]", "{\"PROXIMITY\":1000}"));
     }
 
     @Test public void rejectsMalformedContextInsteadOfDroppingChecks() {
-        rejected("{\"PhysicalPresenceRequirements\":[\"CO_LOCATION\"]");          // truncated JSON
-        rejected("[\"CO_LOCATION\"]");                                             // not an object
-        rejected(ctx("\"CO_LOCATION\"", "{\"CO_LOCATION\":1000}"));                 // not an array
-        rejected(ctx("[\"CO_LOCATION\",\"CO_LOCATION\"]", "{\"CO_LOCATION\":1000}"));
+        rejected("{\"PhysicalPresenceRequirements\":[\"PROXIMITY\"]");          // truncated JSON
+        rejected("[\"PROXIMITY\"]");                                             // not an object
+        rejected(ctx("\"PROXIMITY\"", "{\"PROXIMITY\":1000}"));                 // not an array
+        rejected(ctx("[\"PROXIMITY\",\"PROXIMITY\"]", "{\"PROXIMITY\":1000}"));
         rejected(ctx("[1]", "{\"1\":1000}"));
+    }
+
+    // Check IDs match exactly: a misspelled or unknown check must not get a plan that skips
+    // the per-method validation and gating.
+    @Test public void rejectsUnknownCheckIds() {
+        rejected(ctx("[\"proximity\"]", "{\"proximity\":1000}"));
+        rejected(ctx("[\"LIGHT_LEVEL\"]", "{\"LIGHT_LEVEL\":1000}"));
+        rejected(ctx("[\"HANDSHAKE_TRANSPORT\"]", "{\"HANDSHAKE_TRANSPORT\":1000}"));
+        rejected("{\"TargetLocalChecks\":[\"temperature_check\"],"
+                + "\"PhysicalPresenceFreshnessMs\":{\"temperature_check\":1000}}");
+        rejected("{\"RequesterLocalChecks\":[\"Human_Presence\"],"
+                + "\"PhysicalPresenceFreshnessMs\":{\"Human_Presence\":1000}}");
+    }
+
+    // A catalog method the endpoints do not implement is never selected.
+    @Test public void skipsUnknownCatalogMethods() throws Exception {
+        CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
+                .setSessionCryptoSpec("AES-128-CBC:SHA256")
+                .setContext(ctx("[\"PROXIMITY\"]", "{\"PROXIMITY\":1000}")));
+        PhysicalChallengeTable catalog = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
+                .setMethods("[{\"id\":\"NFC\",\"requirements\":{}},"
+                        + "{\"id\":\"ir\",\"requirements\":{}},"
+                        + "{\"id\":\"WIFI_RSSI\",\"requirements\":{},"
+                        + "\"parameters\":{\"min_rssi_dbm\":-60,\"samples\":20,\"interval_ms\":100}}]");
+        JSONObject p = FeasibleChallengeMatcher.computeFeasibleChallenges(entity("robot"), null,
+                Collections.singletonList(entity("locker")), policy, Collections.singletonList(catalog));
+        assertEquals("WIFI_RSSI", ((JSONObject) check(p, "PROXIMITY").get("selectedMethod")).get("method"));
+        // A catalog whose check ID differs in case does not match the policy's check.
+        catalog.setCheckID("proximity");
+        p = FeasibleChallengeMatcher.computeFeasibleChallenges(entity("robot"), null,
+                Collections.singletonList(entity("locker")), policy, Collections.singletonList(catalog));
+        assertNull(check(p, "PROXIMITY").get("selectedMethod"));
     }
 
     @Test public void conventionalPoliciesAreUnaffected() throws Exception {

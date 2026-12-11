@@ -23,16 +23,16 @@ public class BleRssiPlanTest {
                             String params) {
         CommunicationPolicy policy = new CommunicationPolicy(new CommunicationPolicyTable()
                 .setSessionCryptoSpec("AES-128-CBC:SHA256")
-                .setContext("{\"PhysicalPresenceRequirements\":[\"CO_LOCATION\"],"
-                        + "\"PhysicalPresenceFreshnessMs\":{\"CO_LOCATION\":10000}}"));
-        PhysicalChallengeTable ble = new PhysicalChallengeTable().setCheckID("CO_LOCATION").setTopology("MUTUAL")
+                .setContext("{\"PhysicalPresenceRequirements\":[\"PROXIMITY\"],"
+                        + "\"PhysicalPresenceFreshnessMs\":{\"PROXIMITY\":10000}}"));
+        PhysicalChallengeTable ble = new PhysicalChallengeTable().setCheckID("PROXIMITY").setTopology("MUTUAL")
                 // Empty catalog requirements must not bypass the mutual capability checks.
                 .setMethods("[{\"id\":\"BLE_RSSI\",\"requirements\":{},\"parameters\":" + params + "}]");
         return FeasibleChallengeMatcher.computeFeasibleChallenges(requester, runtime, targets, policy,
                 Collections.singletonList(ble));
     }
     private Object selected(JSONObject plan) {
-        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("CO_LOCATION")).get("selectedMethod");
+        return ((JSONObject)((JSONObject)plan.get("verificationPlan")).get("PROXIMITY")).get("selectedMethod");
     }
 
     @Test public void requiresBleAtBothEndsAndExactlyOneTarget() throws Exception {
@@ -75,5 +75,17 @@ public class BleRssiPlanTest {
         }
         try { FeasibleChallengeMatcher.validateBleRssiParameters(null); fail("null"); }
         catch (IllegalArgumentException expected) { }
+    }
+
+    // Same timing rules as WIFI_RSSI (see WifiRssiPlanTest.validatesTiming).
+    @Test public void validatesTiming() throws Exception {
+        String base = "{\"min_rssi_dbm\":-60,\"samples\":20,\"timeout_ms\":10000,\"timing\":";
+        FeasibleChallengeMatcher.validateBleRssiParameters(json(base
+                + "{\"mode\":\"enforce\",\"rounds\":20,\"recv_timeout_us\":2000000,\"deadline_us\":40000}}"));
+        try {
+            FeasibleChallengeMatcher.validateBleRssiParameters(json(base
+                    + "{\"mode\":\"enforce\",\"rounds\":20,\"recv_timeout_us\":2000000}}"));
+            fail("enforce without deadline_us");
+        } catch (IllegalArgumentException expected) { }
     }
 }
