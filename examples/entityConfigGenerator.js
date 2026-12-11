@@ -135,12 +135,9 @@ function getCryptoInfo(entity) {
         'cipher': entity.distributionCryptoSpec.cipher,
         'mac': entity.distributionCryptoSpec.mac,
     };
-    cryptoInfo.sessionCryptoSpec = {
-        'cipher': entity.sessionCryptoSpec.cipher,
-        'mac': entity.sessionCryptoSpec.mac,
-    };
+    // The session key's cipher and MAC come from Auth, with each session key.
     if (entity.diffieHellman != null) {
-        cryptoInfo.sessionCryptoSpec.diffieHellman = entity.diffieHellman;
+        cryptoInfo.sessionCryptoSpec = {'diffieHellman': entity.diffieHellman};
     }
     return cryptoInfo;
 }

@@ -53,10 +53,6 @@
 				"cipher": "AES-128-CTR",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CTR",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -72,10 +68,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.compaction_node_CTR",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CTR",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CTR",
 				"mac": "SHA256"
 			},
@@ -97,10 +89,6 @@
 				"cipher": "AES-128-GCM",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-GCM",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -116,10 +104,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.compaction_node_GCM",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-GCM",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-GCM",
 				"mac": "SHA256"
 			},
@@ -141,10 +125,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -160,10 +140,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.compaction_node_CBC",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
