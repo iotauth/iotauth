@@ -67,10 +67,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -85,10 +81,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.RcUser",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -110,10 +102,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "localhost",
 			"backupToAuthIds": [
 				102
@@ -129,10 +117,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.HighTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -153,10 +137,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -171,10 +151,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.LowTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -196,10 +172,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "localhost",
 			"backupToAuthIds": [
 				102
@@ -215,10 +187,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.RcHighTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -239,10 +207,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -257,10 +221,6 @@
 			"netName": "net1",
 			"credentialPrefix": "Net1.RcLowTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -281,10 +241,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				102
 			]
@@ -299,10 +255,6 @@
 			"netName": "net2",
 			"credentialPrefix": "Net2.RcUser",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -324,10 +276,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "localhost",
 			"backupToAuthIds": [
 				101
@@ -343,10 +291,6 @@
 			"netName": "net2",
 			"credentialPrefix": "Net2.HighTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -367,10 +311,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				101
 			]
@@ -385,10 +325,6 @@
 			"netName": "net2",
 			"credentialPrefix": "Net2.LowTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -410,10 +346,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"host": "localhost",
 			"backupToAuthIds": [
 				101
@@ -429,10 +361,6 @@
 			"netName": "net2",
 			"credentialPrefix": "Net2.RcHighTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
@@ -453,10 +381,6 @@
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},
-			"sessionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
 			"backupToAuthIds": [
 				101
 			]
@@ -471,10 +395,6 @@
 			"netName": "net2",
 			"credentialPrefix": "Net2.RcLowTrustAgent",
 			"distributionCryptoSpec": {
-				"cipher": "AES-128-CBC",
-				"mac": "SHA256"
-			},
-			"sessionCryptoSpec": {
 				"cipher": "AES-128-CBC",
 				"mac": "SHA256"
 			},

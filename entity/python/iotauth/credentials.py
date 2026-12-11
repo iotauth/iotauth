@@ -101,16 +101,10 @@ def load_permanent_distribution_key(config: EntityConfig) -> DistributionKey:
         )
 
     cipher_key = _read_pem(config.distribution_cipher_key_path, "Distribution cipher key")
-    mac_key: bytes | None = None
-    if config.session.hmac_enabled:
-        if config.distribution_mac_key_path is None:
-            raise CredentialError(
-                "Permanent distribution key mode with HMAC enabled requires "
-                "distribution MAC key path"
-            )
-        mac_key = _read_pem(config.distribution_mac_key_path, "Distribution MAC key")
-    elif config.distribution_mac_key_path is not None:
-        mac_key = _read_pem(config.distribution_mac_key_path, "Distribution MAC key")
+    # Messages under the distribution key always carry a MAC.
+    if config.distribution_mac_key_path is None:
+        raise CredentialError("Permanent distribution key mode requires distribution MAC key path")
+    mac_key = _read_pem(config.distribution_mac_key_path, "Distribution MAC key")
 
     abs_validity: int | None = None
     if config.distribution_key_validity_ms is not None:

@@ -48,6 +48,13 @@ if (policyIdx !== -1) {
     console.log("Loaded policies from:", policyFile);
 }
 
+// With --no-hmac, every session key policy uses no MAC (e.g. AES-128-CBC:NONE).
+// Entities follow the cryptoSpec Auth sends with each session key.
+const noHmac = process.argv.includes("--no-hmac");
+if (noHmac) {
+    console.log("Session key policies will use no MAC (--no-hmac).");
+}
+
 // basic directories
 const EXAMPLES_DIR = process.cwd() + '/';
 process.chdir('..');
@@ -354,6 +361,11 @@ function generateCommunicationPolicyTables() {
         addServerClientPolicy(policyList, 'Node0', 'ResourceB', '1*day', '2*hour');
         addServerClientPolicy(policyList, 'Node0', 'ResourceC', '1*day', '2*hour');
         addServerClientPolicy(policyList, 'Node0', 'ResourceD', '1*day', '2*hour');
+    }
+    if (noHmac) {
+        for (const policy of policyList) {
+            policy.SessionCryptoSpec = policy.SessionCryptoSpec.split(':')[0] + ':NONE';
+        }
     }
     for (var i = 0; i < authList.length; i++) {
         var auth = authList[i];
