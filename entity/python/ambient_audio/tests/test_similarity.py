@@ -21,8 +21,9 @@ DUR = 3.0
 CFG = CompareConfig(sample_rate=SR)
 
 
-def _write_wav(path: str, samples: np.ndarray, sr: int = SR, sampwidth: int = 2,
-               channels: int = 1) -> None:
+def _write_wav(
+    path: str, samples: np.ndarray, sr: int = SR, sampwidth: int = 2, channels: int = 1
+) -> None:
     ints = np.clip(samples * 32768.0, -32768, 32767).astype("<i2")
     with wave.open(path, "wb") as wf:
         wf.setnchannels(channels)

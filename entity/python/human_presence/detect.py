@@ -9,6 +9,7 @@ endpoint invokes it and reads the result line.
 Result line (easy to parse from C):
     PERSON present=<0|1> count=<n> confidence=<max, 3dp>
 """
+
 import argparse
 import json
 import os
@@ -30,9 +31,21 @@ def capture_frame(width, height):
     fd, path = tempfile.mkstemp(suffix=".jpg", prefix="human_presence_")
     os.close(fd)
     subprocess.run(
-        ["rpicam-jpeg", "-n", "-o", path, "-t", "500",
-         "--width", str(width), "--height", str(height)],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        [
+            "rpicam-jpeg",
+            "-n",
+            "-o",
+            path,
+            "-t",
+            "500",
+            "--width",
+            str(width),
+            "--height",
+            str(height),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     return path
 
@@ -44,8 +57,7 @@ def detect_people(image_path, proto, model, min_confidence):
         raise RuntimeError("could not read image: " + image_path)
     h, w = img.shape[:2]
     net = cv2.dnn.readNetFromCaffe(proto, model)
-    blob = cv2.dnn.blobFromImage(
-        cv2.resize(img, (300, 300)), 0.007843, (300, 300), 127.5)
+    blob = cv2.dnn.blobFromImage(cv2.resize(img, (300, 300)), 0.007843, (300, 300), 127.5)
     net.setInput(blob)
     detections = net.forward()
     count, best = 0, 0.0
@@ -61,8 +73,7 @@ def detect_people(image_path, proto, model, min_confidence):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     src = ap.add_mutually_exclusive_group(required=True)
-    src.add_argument("--capture", action="store_true",
-                     help="capture one frame from the Pi camera")
+    src.add_argument("--capture", action="store_true", help="capture one frame from the Pi camera")
     src.add_argument("--image", help="run on this image file instead")
     ap.add_argument("--min-confidence", type=float, default=0.5)
     ap.add_argument("--proto", default=DEFAULT_PROTO)
@@ -76,17 +87,23 @@ def main():
         image_path = args.image
         if args.capture:
             image_path = captured = capture_frame(args.width, args.height)
-        count, best = detect_people(image_path, args.proto, args.model,
-                                    args.min_confidence)
+        count, best = detect_people(image_path, args.proto, args.model, args.min_confidence)
     finally:
         if captured and os.path.exists(captured):
             os.remove(captured)
 
     present = 1 if count > 0 else 0
-    print("PERSON present=%d count=%d confidence=%.3f" % (present, count, best))
-    print(json.dumps({"present": bool(present), "count": count,
-                      "confidence": round(best, 3),
-                      "min_confidence": args.min_confidence}))
+    print(f"PERSON present={present} count={count} confidence={best:.3f}")
+    print(
+        json.dumps(
+            {
+                "present": bool(present),
+                "count": count,
+                "confidence": round(best, 3),
+                "min_confidence": args.min_confidence,
+            }
+        )
+    )
     return 0
 
 

@@ -40,43 +40,70 @@ def _config_from_args(args: argparse.Namespace) -> CompareConfig:
 def _print_summary(result: dict) -> None:
     ra, rb = result["recording_a"], result["recording_b"]
     print("=== ambient-audio similarity (Sound-Proof-inspired) ===")
-    print(f"A: {ra['path']}  {ra['duration_s']:.2f}s  "
-          f"power={ra['power_dbfs']:.1f} dBFS  clip={ra['clipping_fraction']:.4f}")
-    print(f"B: {rb['path']}  {rb['duration_s']:.2f}s  "
-          f"power={rb['power_dbfs']:.1f} dBFS  clip={rb['clipping_fraction']:.4f}")
-    print(f"bands used: {result['config']['n_bands_used']}  "
-          f"max_lag={result['config']['max_lag_ms']} ms")
+    print(
+        f"A: {ra['path']}  {ra['duration_s']:.2f}s  "
+        f"power={ra['power_dbfs']:.1f} dBFS  clip={ra['clipping_fraction']:.4f}"
+    )
+    print(
+        f"B: {rb['path']}  {rb['duration_s']:.2f}s  "
+        f"power={rb['power_dbfs']:.1f} dBFS  clip={rb['clipping_fraction']:.4f}"
+    )
+    print(
+        f"bands used: {result['config']['n_bands_used']}  "
+        f"max_lag={result['config']['max_lag_ms']} ms"
+    )
     print("  center_hz   max_ncc   lag_ms   skipped")
     for b in result["bands"]:
         flag = "yes" if b["skipped"] else ""
-        print(f"  {b['center_hz']:>8}   {b['max_ncc']:.4f}   "
-              f"{b['best_lag_ms']:+7.1f}   {flag}")
+        print(f"  {b['center_hz']:>8}   {b['max_ncc']:.4f}   {b['best_lag_ms']:+7.1f}   {flag}")
     v = result["validity"]
-    print(f"final_score = {result['final_score']:.4f}  "
-          f"(threshold {result['config']['similarity_threshold']})")
-    print(f"inputs_valid={result['inputs_valid']} "
-          f"(long_enough={v['long_enough']} loud_enough={v['loud_enough']} "
-          f"has_valid_band={v['has_valid_band']})")
+    print(
+        f"final_score = {result['final_score']:.4f}  "
+        f"(threshold {result['config']['similarity_threshold']})"
+    )
+    print(
+        f"inputs_valid={result['inputs_valid']} "
+        f"(long_enough={v['long_enough']} loud_enough={v['loud_enough']} "
+        f"has_valid_band={v['has_valid_band']})"
+    )
     print(f"ACCEPTED = {result['accepted']}")
     t = result["timings_ms"]
-    print(f"timing(ms): load={t['load']:.1f} filter={t['filter']:.1f} "
-          f"correlate={t['correlate']:.1f} total={t['total']:.1f}")
+    print(
+        f"timing(ms): load={t['load']:.1f} filter={t['filter']:.1f} "
+        f"correlate={t['correlate']:.1f} total={t['total']:.1f}"
+    )
 
 
 def _write_csv(result: dict, path: str) -> None:
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(
-            ["center_hz", "low_hz", "high_hz", "max_ncc", "best_lag_samples",
-             "best_lag_ms", "a_band_energy", "b_band_energy", "skipped"]
+            [
+                "center_hz",
+                "low_hz",
+                "high_hz",
+                "max_ncc",
+                "best_lag_samples",
+                "best_lag_ms",
+                "a_band_energy",
+                "b_band_energy",
+                "skipped",
+            ]
         )
         for b in result["bands"]:
-            w.writerow([
-                b["center_hz"], f"{b['low_hz']:.2f}", f"{b['high_hz']:.2f}",
-                f"{b['max_ncc']:.6f}", b["best_lag_samples"],
-                f"{b['best_lag_ms']:.3f}", f"{b['a_band_energy']:.6e}",
-                f"{b['b_band_energy']:.6e}", int(b["skipped"]),
-            ])
+            w.writerow(
+                [
+                    b["center_hz"],
+                    f"{b['low_hz']:.2f}",
+                    f"{b['high_hz']:.2f}",
+                    f"{b['max_ncc']:.6f}",
+                    b["best_lag_samples"],
+                    f"{b['best_lag_ms']:.3f}",
+                    f"{b['a_band_energy']:.6e}",
+                    f"{b['b_band_energy']:.6e}",
+                    int(b["skipped"]),
+                ]
+            )
 
 
 def _cmd_compare(args: argparse.Namespace) -> int:
@@ -103,9 +130,11 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
         score = r["final_score"]
     print(f"benchmark n={args.repeat}  final_score={score:.4f}")
     for name, xs in (("total", totals), ("filter", filters), ("correlate", corrs)):
-        print(f"  {name:10s} mean={statistics.mean(xs):.1f}ms "
-              f"min={min(xs):.1f} max={max(xs):.1f} "
-              f"median={statistics.median(xs):.1f}")
+        print(
+            f"  {name:10s} mean={statistics.mean(xs):.1f}ms "
+            f"min={min(xs):.1f} max={max(xs):.1f} "
+            f"median={statistics.median(xs):.1f}"
+        )
     return 0
 
 
@@ -118,13 +147,14 @@ def _cmd_score(args: argparse.Namespace) -> int:
     def dbfs_int(x: float) -> int:
         return -120 if x == float("-inf") else int(round(x))
 
-    print("%d %d %d %d %d" % (
+    fields = (
         int(round(result["final_score"] * 1000)),
         1 if result["inputs_valid"] else 0,
         1 if result["accepted"] else 0,
         dbfs_int(result["recording_a"]["power_dbfs"]),
         dbfs_int(result["recording_b"]["power_dbfs"]),
-    ))
+    )
+    print(" ".join(str(f) for f in fields))
     return 0
 
 

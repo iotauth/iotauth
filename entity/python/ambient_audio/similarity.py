@@ -25,8 +25,26 @@ from scipy import signal
 # ISO preferred 1/3-octave band centers (Hz). The default comparison range is
 # 50 Hz - 4 kHz (Sec. 6.2); bands above Nyquist are dropped at design time.
 THIRD_OCTAVE_CENTERS_HZ = (
-    50, 63, 80, 100, 125, 160, 200, 250, 315, 400,
-    500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000,
+    50,
+    63,
+    80,
+    100,
+    125,
+    160,
+    200,
+    250,
+    315,
+    400,
+    500,
+    630,
+    800,
+    1000,
+    1250,
+    1600,
+    2000,
+    2500,
+    3150,
+    4000,
 )
 
 
@@ -138,9 +156,7 @@ def third_octave_bands(
 
 def _band_sos(low_hz: float, high_hz: float, sample_rate: int, order: int) -> np.ndarray:
     nyquist = sample_rate / 2.0
-    return signal.butter(
-        order, [low_hz / nyquist, high_hz / nyquist], btype="band", output="sos"
-    )
+    return signal.butter(order, [low_hz / nyquist, high_hz / nyquist], btype="band", output="sos")
 
 
 def normalized_cross_correlation(
@@ -215,9 +231,7 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
         skipped = a_be <= a_floor or b_be <= b_floor
 
         if skipped:
-            band_results.append(
-                BandResult(center, low, high, 0.0, 0, 0.0, a_be, b_be, True)
-            )
+            band_results.append(BandResult(center, low, high, 0.0, 0, 0.0, a_be, b_be, True))
             continue
 
         tc = time.perf_counter()
