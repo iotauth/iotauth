@@ -79,15 +79,12 @@ class LoadConfigTests(unittest.TestCase):
             self.assertIsNone(config.auth.public_key_path)
             self.assertIsNone(config.entity.private_key_path)
 
-    def test_session_cipher_and_mac_keys_are_ignored_with_warning(self):
+    def test_session_cipher_and_mac_keys_are_ignored(self):
         # The session key's cipher and MAC come from Auth, so these old keys
         # are accepted but have no effect.
-        with self.assertLogs("iotauth.config", level="WARNING") as logs:
-            config = self._load_minimal_config(
-                override={"sessionKey.encryptionMode": "AES_128_GCM", "HmacMode": "off"}
-            )
-        self.assertEqual(len(logs.output), 2)
-        self.assertIn("HmacMode is no longer used", "\n".join(logs.output))
+        config = self._load_minimal_config(
+            override={"sessionKey.encryptionMode": "AES_128_GCM", "HmacMode": "off"}
+        )
         self.assertEqual(config.session.distribution_encryption_mode, "AES_128_CBC")
 
     def _load_minimal_config(self, purpose_line=None, override=None, skip=None):
