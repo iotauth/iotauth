@@ -14,15 +14,12 @@ of the file. Both formats return the same typed ``EntityConfig`` dataclasses.
 from __future__ import annotations
 
 import json
-import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from .exceptions import ConfigError
-
-logger = logging.getLogger(__name__)
 
 SUPPORTED_PROTOCOLS = {"TCP"}
 SUPPORTED_ENCRYPTION_MODES = {"AES_128_CBC", "AES_128_CTR", "AES_128_GCM"}
@@ -58,7 +55,7 @@ OPTIONAL_KEYS = {
 }
 
 # The session key's cipher and MAC come from Auth's cryptoSpec. These keys are
-# still accepted so existing configs load, but they are ignored with a warning.
+# still accepted so existing configs load, but they are ignored.
 UNUSED_KEYS = {
     "sessionKey.encryptionMode",
     "HmacMode",
@@ -94,11 +91,7 @@ class TargetServer:
 
 @dataclass(frozen=True)
 class SessionConfig:
-    """Transport and distribution-key settings used for secure sessions.
-
-    The session key's cipher and MAC are not configured here: they come from
-    the cryptoSpec Auth sends with each session key.
-    """
+    """Transport and cryptographic settings used for secure sessions."""
 
     protocol: str
     distribution_encryption_mode: str
@@ -255,10 +248,6 @@ def _load_json_config(config_path: Path, text: str, *, validate_paths: bool) -> 
         else None
     )
 
-    session_crypto = crypto_info.get("sessionCryptoSpec") or {}
-    for unused in ("cipher", "mac"):
-        if unused in session_crypto:
-            _warn_unused_key(f"cryptoInfo.sessionCryptoSpec.{unused}")
     dist_crypto = _require(crypto_info, "distributionCryptoSpec", "cryptoInfo")
 
     dist_cipher_raw = _require(dist_crypto, "cipher", "cryptoInfo.distributionCryptoSpec")
@@ -503,20 +492,14 @@ def _read_properties_text(config_path: Path, text: str) -> dict[str, str]:
     return result
 
 
-def _warn_unused_key(key: str) -> None:
-    logger.warning(
-        "Config %s is no longer used: the session key's cipher and MAC come from Auth. "
-        "Remove this line.",
-        key,
-    )
-
-
 def _reject_unknown_keys(raw: dict[str, str]) -> None:
     for key in raw:
-        if key in UNUSED_KEYS:
-            _warn_unused_key(key)
-            continue
-        if key in REQUIRED_KEYS or key in RSA_CREDENTIAL_KEYS or key in OPTIONAL_KEYS:
+        if (
+            key in REQUIRED_KEYS
+            or key in RSA_CREDENTIAL_KEYS
+            or key in OPTIONAL_KEYS
+            or key in UNUSED_KEYS
+        ):
             continue
         if _is_target_server_key(key):
             continue
