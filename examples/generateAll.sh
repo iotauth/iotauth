@@ -75,9 +75,6 @@ if [ "$SHOW_HELP" = true ] ; then
 	echo "  -po,--policy <file>                 Path to communication policy JSON file."
 	echo "                                  If provided, only the policies defined in the file"
 	echo "                                  will be generated instead of the default policies."
-	echo "  -nh,--no-hmac                   Make every session key policy use no MAC"
-	echo "                                  (cipher only, e.g. AES-128-CBC:NONE)."
-	echo "                                  Distribution keys keep their MAC."
 	echo "  -h,--help                       Show this help."
 	exit 1
 fi
