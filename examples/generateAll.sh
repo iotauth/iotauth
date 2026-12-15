@@ -80,9 +80,6 @@ if [ "$SHOW_HELP" = true ] ; then
 	echo "                                  If provided, only the policies defined in the file"
 	echo "                                  will be generated instead of the default policies."
 	echo "  -ch,--challenges <file>         Path to physical context challenges JSON file."
-	echo "  -nh,--no-hmac                   Make every session key policy use no MAC"
-	echo "                                  (cipher only, e.g. AES-128-CBC:NONE)."
-	echo "                                  Distribution keys keep their MAC."
 	echo "  -h,--help                       Show this help."
 	exit 1
 fi
