@@ -138,7 +138,7 @@ class AuthServiceTests(unittest.TestCase):
                 self.assertEqual(key.hmac_enabled, hmac_enabled)
 
     def test_unsupported_auth_crypto_spec_is_rejected(self):
-        for crypto_spec in ('{"mac":"MD5"}', '{"cipher":"DES"}'):
+        for crypto_spec in ('{"mac":"MD5"}', '{"cipher":"DES"}', '{"cipher":"AES-256-CBC"}'):
             with self.subTest(crypto_spec=crypto_spec):
                 payload = session_key_response_payload(crypto_spec=crypto_spec)
                 with self.assertRaisesRegex(SerializationError, "Unsupported"):
