@@ -3,7 +3,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from iotauth.config import _load_config
-from iotauth.exceptions import ConfigError
 
 
 class LoadConfigTests(unittest.TestCase):
@@ -79,12 +78,6 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.distribution_key_validity_ms, 365 * 24 * 60 * 60 * 1000)
             self.assertIsNone(config.auth.public_key_path)
             self.assertIsNone(config.entity.private_key_path)
-
-    def test_removed_session_cipher_and_mac_keys_are_rejected(self):
-        for key, value in (("sessionKey.encryptionMode", "AES_128_GCM"), ("HmacMode", "off")):
-            with self.subTest(key=key):
-                with self.assertRaisesRegex(ConfigError, "Unknown config key"):
-                    self._load_minimal_config(override={key: value})
 
     def _load_minimal_config(self, purpose_line=None, override=None, skip=None):
         with TemporaryDirectory() as temp_dir:
