@@ -29,6 +29,7 @@ python -m unittest discover -s tests -v
 ## `test_crypto.py`
 
 - `test_hmac_detects_tampering` verifies that authenticated symmetric decryption rejects a modified ciphertext.
+- `test_gcm_envelope_matches_c_api` verifies that an AES-128-GCM envelope has the C API's layout (a 16-byte IV field, the ciphertext, a 12-byte tag) and that a modified tag is rejected.
 - `test_signature_verification_detects_tampering` verifies that RSA signature validation rejects modified data.
 - `test_encrypt_and_sign_envelope_round_trip` verifies that an Auth request envelope can be encrypted, signed, verified, and decrypted correctly.
 
