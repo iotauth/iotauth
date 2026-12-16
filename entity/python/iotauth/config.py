@@ -54,13 +54,6 @@ OPTIONAL_KEYS = {
     "fileSystemManager.port.number",
 }
 
-# The session key's cipher and MAC come from Auth's cryptoSpec. These keys are
-# still accepted so existing configs load, but they are ignored.
-UNUSED_KEYS = {
-    "sessionKey.encryptionMode",
-    "HmacMode",
-}
-
 
 @dataclass(frozen=True)
 class AuthInfo:
@@ -494,12 +487,7 @@ def _read_properties_text(config_path: Path, text: str) -> dict[str, str]:
 
 def _reject_unknown_keys(raw: dict[str, str]) -> None:
     for key in raw:
-        if (
-            key in REQUIRED_KEYS
-            or key in RSA_CREDENTIAL_KEYS
-            or key in OPTIONAL_KEYS
-            or key in UNUSED_KEYS
-        ):
+        if key in REQUIRED_KEYS or key in RSA_CREDENTIAL_KEYS or key in OPTIONAL_KEYS:
             continue
         if _is_target_server_key(key):
             continue
