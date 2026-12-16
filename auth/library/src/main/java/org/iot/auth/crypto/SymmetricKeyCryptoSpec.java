@@ -18,9 +18,7 @@ package org.iot.auth.crypto;
 import org.json.simple.JSONObject;
 
 /**
- * A class for symmetric key cryptography specifications.
- * The MAC may be "NONE" (spec string "AES-128-CBC:NONE"): the key then has no
- * MAC key, and messages under it are encrypted without a MAC.
+ * A class for symmetric key cryptography specifications
  * @author Hokeun Kim
  */
 public class SymmetricKeyCryptoSpec extends CryptoSpec {

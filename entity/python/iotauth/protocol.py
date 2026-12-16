@@ -454,8 +454,6 @@ def parse_distribution_key_record(
 
 _SESSION_CIPHERS = {
     "AES-128-CBC": "AES_128_CBC",
-    "AES-192-CBC": "AES_128_CBC",
-    "AES-256-CBC": "AES_128_CBC",
     "AES-128-CTR": "AES_128_CTR",
     "AES-128-GCM": "AES_128_GCM",
 }
