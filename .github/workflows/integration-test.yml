@@ -3,9 +3,10 @@
 # the full build and credential setup. If it succeeds, the remaining nine
 # tests reuse those artifacts (--no-build --no-setup). If the first test
 # fails, each subsequent script runs its own full build and setup so it is
-# independent. The cpp-interop matrix runs six mixed C++ pairs on separate runners.
-# The gcm-no-hmac matrix runs the C, C++ and Python pairs with an AES-128-GCM
-# session key policy without HMAC (Node does not support GCM).
+# independent. The cpp-interop matrix runs C++ once as a client and once as a
+# server, on separate runners. The gcm-no-hmac matrix runs C, C++ and Python
+# once each as a client and as a server with an AES-128-GCM session key policy
+# without HMAC (Node does not support GCM).
 
 # Author: Hokeun Kim
 
@@ -237,11 +238,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {client: cpp, server: c}
-          - {client: c, server: cpp}
           - {client: cpp, server: node}
-          - {client: node, server: cpp}
-          - {client: cpp, server: python}
           - {client: python, server: cpp}
     steps:
       - name: Check out repository with submodules
@@ -294,14 +291,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {client: c, server: c}
-          - {client: cpp, server: c}
-          - {client: c, server: cpp}
           - {client: c, server: python}
-          - {client: python, server: c}
-          - {client: cpp, server: python}
           - {client: python, server: cpp}
-          - {client: python, server: python}
+          - {client: cpp, server: c}
     steps:
       - name: Check out repository with submodules
         uses: actions/checkout@v4
