@@ -34,6 +34,9 @@ Run from `entity/python/` so the package is importable:
 ```bash
 cd entity/python
 
+# One machine-readable result line (what the C entity runs)
+python -m ambient_audio score local.wav peer.wav --threshold 0.3 --max-lag-ms 150 --min-power-dbfs -55
+
 # Compare two recordings; write machine-readable outputs
 python -m ambient_audio compare local.wav peer.wav --threshold 0.3 --json out.json --csv bands.csv
 ```
@@ -43,6 +46,28 @@ with `--json`/`--csv`, writes the full result and per-band detail.
 
 The first recording must be this endpoint's own (local) recording and the
 second the peer's: the two are not interchangeable (see the band rule below).
+
+## `score` output
+
+`score` prints exactly one line on stdout:
+
+    <score_milli> <valid> <accepted> <local_power_dbfs> <peer_power_dbfs>
+
+- `score_milli`: the final score × 1000, rounded (0–1000).
+- `valid`: 1 if both recordings are long and loud enough and at least one band
+  is scored, else 0.
+- `accepted`: 1 if `valid` and the final score exceeds `--threshold`, else 0.
+- `local_power_dbfs`, `peer_power_dbfs`: each recording's power, rounded to an
+  integer dBFS (-120 for digital silence).
+
+The exit status is 0 whenever the line is printed, whether or not the
+recordings match. On any error (an unreadable, non-mono or non-16-bit WAV, a
+rate other than `--sample-rate`, a bad argument) nothing is printed on stdout
+and the exit status is non-zero: 2 for a usage error, 1 otherwise. The C entity
+fails the check on a non-zero status or a missing line.
+
+Recordings shorter than `--min-duration-s` (default 2.5) are not valid, so a
+caller that records less must pass a lower value.
 
 ## How the score is computed
 

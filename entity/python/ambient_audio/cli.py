@@ -2,6 +2,7 @@
 
 Subcommands:
   compare   A.wav B.wav   -> similarity score + per-band detail (human + JSON/CSV)
+  score     A.wav B.wav   -> one machine-readable result line (see README.md)
 """
 
 from __future__ import annotations
