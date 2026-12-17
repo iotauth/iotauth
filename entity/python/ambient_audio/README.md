@@ -74,7 +74,8 @@ caller that records less must pass a lower value.
 - **Input**: mono 16-bit PCM WAV at 48 kHz (`--sample-rate`), as the C entity
   records it. A WAV at any other rate is rejected.
 - **Preprocessing** (`similarity.py`): DC removal, global power in **dBFS**
-  (0 dBFS = full-scale sine), clipping fraction.
+  (10·log10 of the mean square of samples in [-1, 1]: 0 dBFS is a full-scale
+  square wave, and a full-scale sine reads -3 dBFS), clipping fraction.
 - **Band split**: ISO 1/3-octave bands, centers 50 Hz–4 kHz, as 4th-order
   Butterworth **SOS** band filters applied zero-phase (`sosfiltfilt`) identically
   to both signals. Bands above the Nyquist guard are dropped.

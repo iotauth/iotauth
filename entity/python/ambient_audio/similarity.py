@@ -126,7 +126,11 @@ def load_wav(path: str) -> Recording:
 
 
 def power_dbfs(x: np.ndarray) -> float:
-    """RMS power in dBFS (0 dBFS = full-scale sine). Returns -inf for silence."""
+    """Power in dBFS as 10*log10(mean(x**2)) for samples in [-1, 1].
+
+    0 dBFS is a full-scale square wave; a full-scale sine reads -3.01 dBFS.
+    Returns -inf for silence.
+    """
     if x.size == 0:
         return float("-inf")
     mean_sq = float(np.mean(x * x))
