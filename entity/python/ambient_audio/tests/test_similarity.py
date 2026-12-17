@@ -8,6 +8,7 @@ signals score low, silence is rejected, and malformed WAVs are refused.
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 import unittest
 import wave
@@ -45,6 +46,7 @@ def _ambient(seed: int, n: int) -> np.ndarray:
 class SimilarityTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
         self.n = int(DUR * SR)
 
     def _path(self, name):
