@@ -467,15 +467,17 @@ def session_key_modes(crypto_spec: dict[str, Any] | str) -> tuple[str, bool]:
     means AES-128-CBC or SHA256.
 
     Raises:
-        SerializationError: If the cryptoSpec names an unsupported cipher or MAC.
+        SerializationError: If the cryptoSpec is not a JSON object or names an
+            unsupported cipher or MAC.
     """
 
-    spec = crypto_spec if isinstance(crypto_spec, dict) else {}
-    cipher = spec.get("cipher", "AES-128-CBC")
-    if cipher not in _SESSION_CIPHERS:
+    if not isinstance(crypto_spec, dict):
+        raise SerializationError("Auth's cryptoSpec must be a JSON object")
+    cipher = crypto_spec.get("cipher", "AES-128-CBC")
+    if not isinstance(cipher, str) or cipher not in _SESSION_CIPHERS:
         raise SerializationError(f"Unsupported cipher in Auth's cryptoSpec: {cipher!r}")
-    mac = spec.get("mac", "SHA256")
-    if mac not in {"SHA256", "NONE"}:
+    mac = crypto_spec.get("mac", "SHA256")
+    if not isinstance(mac, str) or mac not in {"SHA256", "NONE"}:
         raise SerializationError(f"Unsupported MAC in Auth's cryptoSpec: {mac!r}")
     return _SESSION_CIPHERS[cipher], mac != "NONE"
 
