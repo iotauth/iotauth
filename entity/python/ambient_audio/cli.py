@@ -2,7 +2,6 @@
 
 Subcommands:
   compare   A.wav B.wav   -> similarity score + per-band detail (human + JSON/CSV)
-  benchmark A.wav B.wav   -> repeat compare N times, report processing-time stats
 """
 
 from __future__ import annotations
@@ -10,7 +9,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import statistics
 
 from .similarity import CompareConfig, compare
 
@@ -116,26 +114,6 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_benchmark(args: argparse.Namespace) -> int:
-    cfg = _config_from_args(args)
-    totals, filters, corrs = [], [], []
-    score = None
-    for _ in range(args.repeat):
-        r = compare(args.a, args.b, cfg)
-        totals.append(r["timings_ms"]["total"])
-        filters.append(r["timings_ms"]["filter"])
-        corrs.append(r["timings_ms"]["correlate"])
-        score = r["final_score"]
-    print(f"benchmark n={args.repeat}  final_score={score:.4f}")
-    for name, xs in (("total", totals), ("filter", filters), ("correlate", corrs)):
-        print(
-            f"  {name:10s} mean={statistics.mean(xs):.1f}ms "
-            f"min={min(xs):.1f} max={max(xs):.1f} "
-            f"median={statistics.median(xs):.1f}"
-        )
-    return 0
-
-
 def _cmd_score(args: argparse.Namespace) -> int:
     """Machine-readable one line for the C mechanism to parse:
     "<score_milli> <valid> <accepted> <a_power_dbfs> <b_power_dbfs>"."""
@@ -167,13 +145,6 @@ def main(argv: list[str] | None = None) -> int:
     pc.add_argument("--csv", help="write per-band detail as CSV")
     _add_config_args(pc)
     pc.set_defaults(func=_cmd_compare)
-
-    pb = sub.add_parser("benchmark", help="repeat compare, report timing")
-    pb.add_argument("a")
-    pb.add_argument("b")
-    pb.add_argument("--repeat", type=int, default=10)
-    _add_config_args(pb)
-    pb.set_defaults(func=_cmd_benchmark)
 
     ps = sub.add_parser("score", help="print one machine-readable result line")
     ps.add_argument("a")

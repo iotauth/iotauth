@@ -36,9 +36,6 @@ cd entity/python
 
 # Compare two recordings; write machine-readable outputs
 python -m ambient_audio compare A.wav B.wav --json out.json --csv bands.csv
-
-# Processing-time benchmark (repeats the comparison)
-python -m ambient_audio benchmark A.wav B.wav --repeat 10
 ```
 
 `compare` prints a human summary (per-band max NCC, lag, validity, timings) and,
