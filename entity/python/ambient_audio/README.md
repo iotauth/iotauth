@@ -47,7 +47,7 @@ second the peer's: the two are not interchangeable (see the band rule below).
 ## How the score is computed
 
 - **Input**: mono 16-bit PCM WAV at 48 kHz (`--sample-rate`), as the C entity
-  records it.
+  records it. A WAV at any other rate is rejected.
 - **Preprocessing** (`similarity.py`): DC removal, global power in **dBFS**
   (0 dBFS = full-scale sine), clipping fraction.
 - **Band split**: ISO 1/3-octave bands, centers 50 Hz–4 kHz, as 4th-order
@@ -98,5 +98,5 @@ PYTHONPATH=. .venv/bin/python -m unittest ambient_audio.tests.test_similarity -v
 
 Synthetic-audio tests pin the scoring: identical and within-window-shifted
 signals score high, uncorrelated signals score low, a peer that sends only the
-bands it can match scores low, and silence / too-short / non-mono inputs are
-rejected.
+bands it can match scores low, and silence / too-short / non-mono / other-rate
+inputs are rejected.

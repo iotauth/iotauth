@@ -202,6 +202,11 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
 
     rec_a = load_wav(path_a)
     rec_b = load_wav(path_b)
+    # The filters and lag window below are built for cfg.sample_rate, and the
+    # durations come from each header's rate.
+    for rec in (rec_a, rec_b):
+        if rec.sample_rate != cfg.sample_rate:
+            raise ValueError(f"{rec.path}: expected {cfg.sample_rate} Hz, got {rec.sample_rate} Hz")
 
     # DC removal, then global power on the DC-removed signal.
     a = rec_a.samples - np.mean(rec_a.samples) if rec_a.samples.size else rec_a.samples

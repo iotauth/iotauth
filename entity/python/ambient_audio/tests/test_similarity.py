@@ -116,6 +116,15 @@ class SimilarityTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_wav(a)
 
+    def test_rejects_other_sample_rate(self):
+        # The filters and lag window are built for the configured rate, and a
+        # header claiming a lower rate would stretch a short clip's duration.
+        a, b = self._path("a.wav"), self._path("b.wav")
+        _write_wav(a, _ambient(7, self.n))
+        _write_wav(b, _ambient(7, self.n), sr=SR // 2)
+        with self.assertRaises(ValueError):
+            compare(a, b, CFG)
+
 
 if __name__ == "__main__":
     unittest.main()
