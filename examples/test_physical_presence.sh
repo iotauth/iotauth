@@ -8,6 +8,12 @@
 #
 # This regenerates the example credentials and Auth databases (cleanAll.sh,
 # then generateAll.sh), replacing any that exist.
+#
+# Exits 0 when Auth logs a verification plan for both of the Robot's actions,
+# GRIP_ITEM and RETRIEVE_ITEM. The Robot's own checks need the testbed hardware
+# (camera, radios, sensors), so its result is printed but does not decide the
+# exit status. The Robot asks for RETRIEVE_ITEM only after its HUMAN_PRESENCE
+# camera check passes, though, so without the camera this exits 1.
 # ==============================================================================
 
 set -e
@@ -110,7 +116,8 @@ fi
 # 4. Run Robot Client to Send Session Key Requests and Talk to Locker
 echo ""
 echo "[4/4] Running Robot Client..."
-./robot ../robot.config > robot.log 2>&1 || true
+ROBOT_STATUS=0
+./robot ../robot.config > robot.log 2>&1 || ROBOT_STATUS=$?
 sleep 1
 
 echo ""
@@ -133,3 +140,16 @@ echo " Locker Server Log Output:"
 echo "======================================================================"
 cat "$PROJ_ROOT/entity/c/examples/physical_presence/build/locker.log"
 echo "======================================================================"
+
+echo ""
+echo "Robot exited with status $ROBOT_STATUS (its checks need the testbed hardware)."
+RESULT=0
+for action in GRIP_ITEM RETRIEVE_ITEM; do
+    if grep "Verification plan for" "$AUTH_LOG" | grep -q "\"action\":\"$action\""; then
+        echo "[PASS] Auth logged a verification plan for $action."
+    else
+        echo "[FAIL] Auth logged no verification plan for $action."
+        RESULT=1
+    fi
+done
+exit $RESULT
