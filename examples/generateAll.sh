@@ -16,6 +16,8 @@ GEN_CRED_CONFIG=true
 GEN_AUTH_DB=true
 # Remove files after DB generation
 REMOVE_FILES_AFTER_DB_GEN=true
+# Physical context challenges file (none unless -ch is given)
+CHALLENGES_FILE=""
 
 # parsing command line arguments
 # -n for number of nets, -d for DB protection method and -a for host port assignment
