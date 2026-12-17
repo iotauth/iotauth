@@ -219,13 +219,6 @@ public class RegisteredEntity {
     public String getResources() {
         return resources;
     }
-    /**
-     * Sets the JSON string describing physical resources (sensors and actuators) of this entity.
-     * @param resources Resources JSON string.
-     */
-    public void setResources(String resources) {
-        this.resources = resources;
-    }
 
     /**
      * Gets the host address this entity's server listens on, or null if not a connectable server.

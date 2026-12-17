@@ -33,8 +33,7 @@ public class MetaDataTable {
     public enum key {
         SessionKeyCount,
         EncryptedDatabaseKey,
-        CommPolicyCount,
-        PhysicalChallengeDefinitions
+        CommPolicyCount
     }
     private String key;
     private String value;

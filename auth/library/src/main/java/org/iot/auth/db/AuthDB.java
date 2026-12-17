@@ -592,7 +592,7 @@ public class AuthDB {
         return sqLiteConnector.deletePrivilegeByKey(privilegeType, privilegedGroup, subjectGroup, objectGroup);
     }
 
-    public List<org.iot.auth.db.bean.PhysicalChallengeTable> selectAllPhysicalChallenges() throws SQLException {
+    public List<PhysicalChallengeTable> selectAllPhysicalChallenges() throws SQLException {
         return sqLiteConnector.selectAllPhysicalChallenges();
     }
 }

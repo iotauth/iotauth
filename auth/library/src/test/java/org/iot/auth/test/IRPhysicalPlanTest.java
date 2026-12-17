@@ -63,8 +63,9 @@ public class IRPhysicalPlanTest {
     @Test public void originalPlanSurvivesDatabaseAndOwnerAddition() throws Exception {
         String challenge = plan(entity("robot",true,true), null,
                 Collections.singletonList(entity("locker",true,true))).toJSONString();
-        SymmetricKeyCryptoSpec spec = SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:SHA256");
-        spec.setChallenge(challenge);
+        SymmetricKeyCryptoSpec base = SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:SHA256");
+        SymmetricKeyCryptoSpec spec = new SymmetricKeyCryptoSpec(base.getCipherAlgorithm(),
+                base.getCipherKeySize(), base.getMacAlgorithm(), challenge);
         SessionKey key = new SessionKey(42, new String[]{"robot"}, 2, "Action:RETRIEVE_ITEM",
                 System.currentTimeMillis()+60000, 60000, spec, null);
         Path file = Files.createTempFile("ir-plan-", ".db");

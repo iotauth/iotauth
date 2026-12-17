@@ -247,9 +247,6 @@ public class FeasibleChallengeMatcher {
             result.put("handshakeTransport", handshakeTransport);
         }
 
-        logger.info("[FeasibleChallengeMatcher] Computed Verification Plan for {}: {}",
-                requestingEntity.getName(), redactSecrets(result.toJSONString()));
-
         return result;
     }
 

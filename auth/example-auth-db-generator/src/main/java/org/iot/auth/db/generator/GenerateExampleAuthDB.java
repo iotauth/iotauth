@@ -443,11 +443,6 @@ public class GenerateExampleAuthDB {
                 }
                 sqLiteConnector.insertRecords(table);
             }
-
-            MetaDataTable metaData = new MetaDataTable();
-            metaData.setKey(MetaDataTable.key.PhysicalChallengeDefinitions.name());
-            metaData.setValue(parsedObj.toString());
-            sqLiteConnector.insertRecords(metaData);
         }
         catch (ParseException e) {
             logger.error("ParseException {}", ExceptionToString.convertExceptionToStackTrace(e));

@@ -44,6 +44,7 @@ import org.iot.auth.db.*;
 import org.iot.auth.db.bean.CommunicationPolicyTable;
 import org.iot.auth.db.bean.DelegationInfoTable;
 import org.iot.auth.db.bean.DelegationPrivilegeTable;
+import org.iot.auth.db.bean.PhysicalChallengeTable;
 import org.iot.auth.io.Buffer;
 import org.iot.auth.message.*;
 import org.iot.auth.db.CommunicationTargetType;
@@ -698,7 +699,7 @@ public class AuthServer {
         return result;
     }
 
-    public List<org.iot.auth.db.bean.PhysicalChallengeTable> getPhysicalChallenges() throws SQLException {
+    public List<PhysicalChallengeTable> getPhysicalChallenges() throws SQLException {
         return db.selectAllPhysicalChallenges();
     }
 

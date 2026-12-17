@@ -120,13 +120,6 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
     public String getChallenge() {
         return challenge;
     }
-    /**
-     * Sets the physical presence challenge string.
-     * @param challenge Challenge string or JSON.
-     */
-    public void setChallenge(String challenge) {
-        this.challenge = challenge;
-    }
 
     /**
      * Serializes SymmetricKeyCryptoSpec into a JSONObject including challenge if present.
