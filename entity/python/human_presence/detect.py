@@ -55,7 +55,6 @@ def detect_people(image_path, proto, model, min_confidence):
     img = cv2.imread(image_path)
     if img is None:
         raise RuntimeError("could not read image: " + image_path)
-    h, w = img.shape[:2]
     net = cv2.dnn.readNetFromCaffe(proto, model)
     blob = cv2.dnn.blobFromImage(cv2.resize(img, (300, 300)), 0.007843, (300, 300), 127.5)
     net.setInput(blob)
