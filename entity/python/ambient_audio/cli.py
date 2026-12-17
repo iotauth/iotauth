@@ -63,11 +63,6 @@ def _print_summary(result: dict) -> None:
         f"has_valid_band={v['has_valid_band']})"
     )
     print(f"ACCEPTED = {result['accepted']}")
-    t = result["timings_ms"]
-    print(
-        f"timing(ms): load={t['load']:.1f} filter={t['filter']:.1f} "
-        f"correlate={t['correlate']:.1f} total={t['total']:.1f}"
-    )
 
 
 def _write_csv(result: dict, path: str) -> None:

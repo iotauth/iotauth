@@ -10,7 +10,7 @@ the recordings over the session, and runs this tool's `score` subcommand.
 This is a **Sound-Proof-inspired** implementation, not an exact reproduction of
 the paper (Karapanos et al., *Sound-Proof: Usable Two-Factor Authentication
 Based on Ambient Sound*, USENIX Security 2015). Known deviations are listed
-below and recorded in every result (`deviations` field).
+below.
 
 It is a **separate mechanism** from the existing acoustic keyed-echo
 (`entity/c/physical/ultrasonic_com`), which it does not replace. It does **not** play any
@@ -38,7 +38,7 @@ cd entity/python
 python -m ambient_audio compare A.wav B.wav --json out.json --csv bands.csv
 ```
 
-`compare` prints a human summary (per-band max NCC, lag, validity, timings) and,
+`compare` prints a human summary (per-band max NCC, lag, validity) and,
 with `--json`/`--csv`, writes the full result and per-band detail.
 
 ## How the score is computed

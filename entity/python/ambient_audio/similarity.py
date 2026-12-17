@@ -6,8 +6,7 @@ following the general approach of Sound-Proof (Karapanos et al., USENIX Security
 cross-correlation per band, and average the per-band maxima.
 
 This is a Sound-Proof-*inspired* implementation, not an exact reproduction.
-Known deviations from the paper are documented in README.md and recorded in the
-per-comparison result (`deviations` field).
+Known deviations from the paper are documented in README.md.
 
 The score is NOT a probability. A score of 0.13 does not mean "13% chance of
 being co-located"; it is the mean of per-band normalized cross-correlations.
@@ -15,7 +14,6 @@ being co-located"; it is the mean of per-band normalized cross-correlations.
 
 from __future__ import annotations
 
-import time
 import wave
 from dataclasses import dataclass, field
 
@@ -193,14 +191,12 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
     """Compare two recordings and return a full result dict.
 
     The caller gets every intermediate quantity (per-band correlation, lag,
-    band energies, powers, clipping, timings) so nothing is silently dropped.
+    band energies, powers, clipping) so nothing is silently dropped.
     """
     cfg = config or CompareConfig()
-    t0 = time.perf_counter()
 
     rec_a = load_wav(path_a)
     rec_b = load_wav(path_b)
-    t_load = time.perf_counter()
 
     # DC removal, then global power on the DC-removed signal.
     a = rec_a.samples - np.mean(rec_a.samples) if rec_a.samples.size else rec_a.samples
@@ -215,14 +211,10 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
     b_energy_total = float(np.dot(b, b)) if b.size else 0.0
 
     band_results: list[BandResult] = []
-    t_filter_total = 0.0
-    t_corr_total = 0.0
     for center, low, high in bands:
         sos = _band_sos(low, high, cfg.sample_rate, cfg.filter_order)
-        tf = time.perf_counter()
         a_band = signal.sosfiltfilt(sos, a)
         b_band = signal.sosfiltfilt(sos, b)
-        t_filter_total += time.perf_counter() - tf
 
         a_be = float(np.dot(a_band, a_band))
         b_be = float(np.dot(b_band, b_band))
@@ -234,9 +226,7 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
             band_results.append(BandResult(center, low, high, 0.0, 0, 0.0, a_be, b_be, True))
             continue
 
-        tc = time.perf_counter()
         max_ncc, lag = normalized_cross_correlation(a_band, b_band, max_lag_samples)
-        t_corr_total += time.perf_counter() - tc
         band_results.append(
             BandResult(
                 center_hz=center,
@@ -265,8 +255,6 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
     inputs_valid = bool(long_enough and loud_enough and valid_scores)
     accepted = bool(inputs_valid and final_score > cfg.similarity_threshold)
 
-    t_end = time.perf_counter()
-
     return {
         "final_score": final_score,
         "accepted": accepted,
@@ -289,19 +277,6 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
         "recording_a": _rec_summary(rec_a, a_power),
         "recording_b": _rec_summary(rec_b, b_power),
         "bands": [vars(br) for br in band_results],
-        "timings_ms": {
-            "load": (t_load - t0) * 1000.0,
-            "filter": t_filter_total * 1000.0,
-            "correlate": t_corr_total * 1000.0,
-            "total": (t_end - t0) * 1000.0,
-        },
-        "deviations": [
-            "Sound-Proof-inspired, not an exact reproduction.",
-            "Butterworth SOS band filters (zero-phase sosfiltfilt); paper does "
-            "not fix a filter family/order.",
-            "Band range 50 Hz-4 kHz on a USB microphone; thresholds are "
-            "placeholders pending calibration, not the paper's 0.13 / 40 dB.",
-        ],
     }
 
 
