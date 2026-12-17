@@ -19,12 +19,15 @@ This is a known limitation; keep the camera's view clear and lit.
 ## Setup (Raspberry Pi)
 
 Run these from `entity/python/human_presence/`; `detect.py` looks for the model
-files in `models/` next to it.
+files in `models/` next to it. The download is pinned to one commit of the
+third-party repository and checked against known hashes.
 
     sudo apt-get install -y python3-opencv
     mkdir -p models && cd models
-    curl -fsSLO https://raw.githubusercontent.com/djmv/MobilNet_SSD_opencv/master/MobileNetSSD_deploy.prototxt
-    curl -fsSLO https://raw.githubusercontent.com/djmv/MobilNet_SSD_opencv/master/MobileNetSSD_deploy.caffemodel
+    curl -fsSLO https://raw.githubusercontent.com/djmv/MobilNet_SSD_opencv/5bf2f3e157d6b84d3918d5b6c43cbeacbdc9c1c3/MobileNetSSD_deploy.prototxt
+    curl -fsSLO https://raw.githubusercontent.com/djmv/MobilNet_SSD_opencv/5bf2f3e157d6b84d3918d5b6c43cbeacbdc9c1c3/MobileNetSSD_deploy.caffemodel
+    echo "e781559c4f5beaec2a486ccd952af5b6fa408e9498761bf5f4fb80b4e9f0d25e  MobileNetSSD_deploy.prototxt" | sha256sum -c
+    echo "761c86fbae3d8361dd454f7c740a964f62975ed32f4324b8b85994edec30f6af  MobileNetSSD_deploy.caffemodel" | sha256sum -c
 
 ## Use
 
