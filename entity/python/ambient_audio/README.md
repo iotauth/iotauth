@@ -1,8 +1,11 @@
 # Ambient-audio similarity (Sound-Proof-inspired)
 
-Standalone capture + similarity tool for physical-context verification based on
-**passive ambient sound**: two Raspberry Pis each record their surroundings and
-the recordings are compared for time/frequency similarity.
+Capture + similarity tool for physical-context verification based on
+**passive ambient sound**: two endpoints each record their surroundings and
+the recordings are compared for time/frequency similarity. It backs the
+`AMBIENT_AUDIO` method of the `SHARED_ACOUSTIC_ENVIRONMENT` check: the C entity
+(`entity/c/physical/ambient_audio_com`) records on both endpoints, exchanges
+the recordings over the session, and runs this tool's `score` subcommand.
 
 This is a **Sound-Proof-inspired** implementation, not an exact reproduction of
 the paper (Karapanos et al., *Sound-Proof: Usable Two-Factor Authentication
@@ -13,13 +16,6 @@ It is a **separate mechanism** from the existing acoustic keyed-echo
 (`entity/c/physical/ultrasonic_com`), which it does not replace. It does **not** play any
 chirp or random sound (no DoubleEcho / Listening-Watch); comparison is on
 naturally occurring ambient audio only.
-
-## Scope of this phase (Phase 1 — standalone)
-
-Implemented here: `capture`, `compare`, `benchmark` (plan sections 3–6).
-**Not** in this phase: clock synchronization, authenticated-session transport,
-threshold calibration, and the formal evaluation (plan sections 5, 7–11). Those
-require two co-located Pis and are done later.
 
 ## Install
 
@@ -51,7 +47,7 @@ python -m ambient_audio benchmark A.wav B.wav --repeat 10
 `compare` prints a human summary (per-band max NCC, lag, validity, timings) and,
 with `--json`/`--csv`, writes the full result and per-band detail.
 
-## How the score is computed (sections 4–6)
+## How the score is computed
 
 - **Capture** (`capture.py`): mono 16-bit PCM at 48 kHz. A short warmup is
   recorded and discarded so stale buffered audio is excluded. The JSON sidecar
@@ -73,7 +69,7 @@ with `--json`/`--csv`, writes the full result and per-band detail.
 
 The score is **not a probability**: 0.13 is not "13% co-located".
 
-## Validity and thresholds (section 6.4)
+## Validity and thresholds
 
 A comparison is `accepted` only if inputs are valid (both long enough, both above
 `min_power_dbfs`, at least one usable band) **and** `final_score >

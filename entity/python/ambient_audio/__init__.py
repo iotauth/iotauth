@@ -1,4 +1,4 @@
-"""Sound-Proof-inspired ambient-audio similarity (standalone, Phase 1)."""
+"""Sound-Proof-inspired ambient-audio similarity."""
 
 from .similarity import CompareConfig, compare, load_wav
 

@@ -4,7 +4,7 @@ Records a fresh mono 16-bit PCM clip from a USB microphone and writes it next to
 a JSON sidecar describing the capture facts the verifier must be able to check:
 requested vs. actual sample count, clipping, microphone gain, and whether AGC /
 noise suppression controls are present. A recording whose sample count or timing
-cannot be established is not a valid verification input (Sec. 4).
+cannot be established is not a valid verification input.
 
 Capture runs on the Raspberry Pi (ALSA required); the analysis side has no ALSA
 dependency.
@@ -49,7 +49,7 @@ def capture(
     """Record `duration_s` of audio to `out_path` (16-bit mono PCM WAV).
 
     A short `warmup_s` is recorded first and discarded so stale buffered audio
-    from before the request does not enter the clip (Sec. 4). The returned
+    from before the request does not enter the clip. The returned
     metadata is also written to `out_path + ".json"`.
     """
     total_s = duration_s + warmup_s

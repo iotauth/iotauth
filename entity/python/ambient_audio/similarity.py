@@ -2,7 +2,7 @@
 
 Compares two ambient-sound recordings and reports a single similarity score,
 following the general approach of Sound-Proof (Karapanos et al., USENIX Security
-2015, Sec. 6): split both signals into 1/3-octave bands, take the normalized
+2015): split both signals into 1/3-octave bands, take the normalized
 cross-correlation per band, and average the per-band maxima.
 
 This is a Sound-Proof-*inspired* implementation, not an exact reproduction.
@@ -23,7 +23,7 @@ import numpy as np
 from scipy import signal
 
 # ISO preferred 1/3-octave band centers (Hz). The default comparison range is
-# 50 Hz - 4 kHz (Sec. 6.2); bands above Nyquist are dropped at design time.
+# 50 Hz - 4 kHz; bands above Nyquist are dropped at design time.
 THIRD_OCTAVE_CENTERS_HZ = (
     50,
     63,
@@ -55,12 +55,12 @@ class CompareConfig:
     sample_rate: int = 48000
     band_centers_hz: tuple[int, ...] = THIRD_OCTAVE_CENTERS_HZ
     filter_order: int = 4  # Butterworth order per band, applied as SOS
-    max_lag_ms: float = 150.0  # alignment tolerance, NOT an RTT deadline (Sec. 5)
+    max_lag_ms: float = 150.0  # alignment tolerance, NOT an RTT deadline
     min_duration_s: float = 2.5  # reject recordings shorter than this
     # Placeholder thresholds -- calibrate on real recordings, do not treat the
     # paper's 0.13 / 40 dB as physical constants for our USB microphone.
     min_power_dbfs: float = -55.0
-    similarity_threshold: float = 0.13  # reference value only (Sec. 6.4)
+    similarity_threshold: float = 0.13  # reference value only
     # A band whose per-signal energy falls below this (relative to full-band
     # energy) is treated as having no usable content: fixed score 0.0, flagged.
     band_energy_floor: float = 1e-6
@@ -202,7 +202,7 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
     rec_b = load_wav(path_b)
     t_load = time.perf_counter()
 
-    # DC removal (Sec. 6.1), then global power on the DC-removed signal.
+    # DC removal, then global power on the DC-removed signal.
     a = rec_a.samples - np.mean(rec_a.samples) if rec_a.samples.size else rec_a.samples
     b = rec_b.samples - np.mean(rec_b.samples) if rec_b.samples.size else rec_b.samples
 
@@ -256,7 +256,7 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
     valid_scores = [br.max_ncc for br in band_results if not br.skipped]
     final_score = float(np.mean(valid_scores)) if valid_scores else 0.0
 
-    # Validity requirements (Sec. 6.4). The threshold decision is reported but
+    # Validity requirements. The threshold decision is reported but
     # kept separate from the structural validity of the recordings.
     long_enough = bool(
         rec_a.duration_s >= cfg.min_duration_s and rec_b.duration_s >= cfg.min_duration_s
