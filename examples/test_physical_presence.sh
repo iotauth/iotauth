@@ -9,11 +9,13 @@
 # This regenerates the example credentials and Auth databases (cleanAll.sh,
 # then generateAll.sh), replacing any that exist.
 #
-# Exits 0 when Auth logs a verification plan for both of the Robot's actions,
-# GRIP_ITEM and RETRIEVE_ITEM. The Robot's own checks need the testbed hardware
-# (camera, radios, sensors), so its result is printed but does not decide the
-# exit status. The Robot asks for RETRIEVE_ITEM only after its HUMAN_PRESENCE
-# camera check passes, though, so without the camera this exits 1.
+# Exits 0 when Auth issues the Robot's keys for both of its actions, GRIP_ITEM
+# and RETRIEVE_ITEM, each with a verification plan naming the action. The Robot
+# asks for RETRIEVE_ITEM only after its GRIP_ITEM HUMAN_PRESENCE check passes,
+# so that check runs a stub detector that reports nobody in view; set
+# HUMAN_PRESENCE_CMD="python3 -m human_presence" to use the camera instead.
+# The Robot's other checks need the testbed hardware (radios, sensors), so its
+# result is printed but does not decide the exit status.
 # ==============================================================================
 
 set -e
@@ -55,11 +57,23 @@ cleanup() {
             wait "$pid" 2>/dev/null || true
         fi
     done
+    if [ -n "$STUB_DIR" ]; then
+        rm -rf "$STUB_DIR"
+    fi
 }
 trap cleanup EXIT
 
-# The Robot's HUMAN_PRESENCE check runs python3 -m human_presence.
+# The Robot's HUMAN_PRESENCE check runs $HUMAN_PRESENCE_CMD, by default
+# python3 -m human_presence. Unless it is set, use a stub that reports nobody.
 export PYTHONPATH="$PROJ_ROOT/entity/python${PYTHONPATH:+:$PYTHONPATH}"
+if [ -z "$HUMAN_PRESENCE_CMD" ]; then
+    STUB_DIR="$(mktemp -d)"
+    printf '#!/bin/sh\necho "PERSON present=0 count=0 confidence=0.000"\n' \
+        > "$STUB_DIR/no_person"
+    chmod +x "$STUB_DIR/no_person"
+    export HUMAN_PRESENCE_CMD="$STUB_DIR/no_person"
+    echo "[Note] HUMAN_PRESENCE uses a stub detector that reports nobody in view."
+fi
 
 PASSWORD="testpassword"
 GRAPH_FILE="configs/physical_presence.graph"
@@ -143,12 +157,15 @@ echo "======================================================================"
 
 echo ""
 echo "Robot exited with status $ROBOT_STATUS (its checks need the testbed hardware)."
+# Auth logs a plan before it checks that every required check has a method,
+# so a key counts only if the Robot also received it.
 RESULT=0
 for action in GRIP_ITEM RETRIEVE_ITEM; do
-    if grep "Verification plan for" "$AUTH_LOG" | grep -q "\"action\":\"$action\""; then
-        echo "[PASS] Auth logged a verification plan for $action."
+    if grep "Verification plan for" "$AUTH_LOG" | grep -q "\"action\":\"$action\"" &&
+        grep -q "Received .* for $action successfully" "$EXAMPLE_BUILD_DIR/robot.log"; then
+        echo "[PASS] Auth issued a key with a verification plan for $action."
     else
-        echo "[FAIL] Auth logged no verification plan for $action."
+        echo "[FAIL] Auth issued no key with a verification plan for $action."
         RESULT=1
     fi
 done
