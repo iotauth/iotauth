@@ -79,14 +79,17 @@ java -jar "$AUTH_JAR" \
   --properties ../properties/exampleAuth101.properties \
   -s "$PASSWORD" > auth_server.log 2>&1 &
 AUTH_PID=$!
-echo "Auth Server PID: $AUTH_PID. Waiting 3 seconds..."
-sleep 3
-
-if ! kill -0 "$AUTH_PID" 2>/dev/null; then
-    echo "[Error] Auth Server failed to start! Log output:"
-    cat auth_server.log
-    exit 1
-fi
+echo "Auth Server PID: $AUTH_PID. Waiting for port $AUTH_PORT..."
+TRIES=0
+until (exec 3<>"/dev/tcp/127.0.0.1/$AUTH_PORT") 2>/dev/null; do
+    TRIES=$((TRIES + 1))
+    if ! kill -0 "$AUTH_PID" 2>/dev/null || [ "$TRIES" -ge 60 ]; then
+        echo "[Error] Auth Server is not accepting connections on port $AUTH_PORT! Log output:"
+        cat auth_server.log
+        exit 1
+    fi
+    sleep 0.5
+done
 
 # 3. Launch Locker Server in Background
 echo ""
