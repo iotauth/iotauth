@@ -246,7 +246,7 @@ public class GenerateExampleAuthDB {
                             convertObjectToInteger(jsonObject.get(RegisteredEntityTable.c.Port.name())));
                 }
 
-                sqLiteConnector.insertRecordsOrUpdateIfExists(registeredEntity);
+                sqLiteConnector.insertRecords(registeredEntity);
             }
         }
         catch (ParseException e) {
