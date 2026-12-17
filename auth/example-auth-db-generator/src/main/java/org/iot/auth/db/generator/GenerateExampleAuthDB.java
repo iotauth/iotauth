@@ -287,9 +287,6 @@ public class GenerateExampleAuthDB {
                 if (jsonObject.containsKey(CommunicationPolicyTable.c.Context.name())) {
                     Object contextObj = jsonObject.get(CommunicationPolicyTable.c.Context.name());
                     communicationPolicyTable.setContext(contextObj != null ? contextObj.toString() : null);
-                } else if (jsonObject.containsKey("Challenges")) {
-                    Object challengesObj = jsonObject.get("Challenges");
-                    communicationPolicyTable.setContext(challengesObj != null ? challengesObj.toString() : null);
                 }
                 sqLiteConnector.insertRecords(communicationPolicyTable);
                 nextCommPolicyID++;
