@@ -523,20 +523,24 @@ public class FeasibleChallengeMatcher {
     }
 
     /**
-     * Camera person-presence settings: min_confidence, a decimal confidence in (0, 1] stored as a
-     * string so the endpoint can pass it straight to the detector. Mirrors detect.py's
-     * --min-confidence.
+     * Camera person-presence settings: min_confidence, the detector's confidence threshold in
+     * (0, 1], as a JSON number or a decimal string; the robot reads either form. Mirrors
+     * detect.py's --min-confidence.
      */
     public static void validateCameraPersonParameters(JSONObject parameters) {
         if (parameters == null) throw new IllegalArgumentException("Missing CAMERA_PERSON parameters");
         Object conf = parameters.get("min_confidence");
-        if (!(conf instanceof String))
-            throw new IllegalArgumentException("CAMERA_PERSON needs string min_confidence");
         double c;
-        try {
-            c = Double.parseDouble((String) conf);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("CAMERA_PERSON min_confidence is not a number");
+        if (conf instanceof Number) {
+            c = ((Number) conf).doubleValue();
+        } else if (conf instanceof String) {
+            try {
+                c = Double.parseDouble((String) conf);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("CAMERA_PERSON min_confidence is not a number");
+            }
+        } else {
+            throw new IllegalArgumentException("CAMERA_PERSON needs number or string min_confidence");
         }
         if (!(c > 0.0 && c <= 1.0))
             throw new IllegalArgumentException("CAMERA_PERSON min_confidence must be in (0, 1]");
