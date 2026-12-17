@@ -232,10 +232,10 @@ public class FeasibleChallengeMatcher {
 
         // Step 5: Independently of the physical presence checks above, if this request targets one
         // or more entities, decide the transport that will actually carry the SST handshake
-        // (SKEY_HANDSHAKE_1/2/3) with them -- e.g. plain TCP for now, or a physical channel like IR
-        // or ultrasound once implemented. This is a separate decision from physical presence
-        // verification (e.g. PROXIMITY): the two can select different methods, even though both
-        // draw on the same requester/target capabilities.
+        // (SKEY_HANDSHAKE_1/2/3) with them; TCP is the only method known for it (KNOWN_METHODS).
+        // This is a separate decision from physical presence verification (e.g. PROXIMITY): the
+        // two can select different methods, even though both draw on the same requester/target
+        // capabilities.
         if (!targetEntities.isEmpty()) {
             JSONObject handshakeTransport = computeCheckResult("HANDSHAKE_TRANSPORT", challengeDefinitions,
                     effectiveReqSensors, effectiveReqActuators, targetSensorsUnion, targetActuatorsUnion,
@@ -431,15 +431,15 @@ public class FeasibleChallengeMatcher {
     /**
      * Ultrasound keyed echo settings: max_response_us (longest accepted challenge-to-decode
      * time, 1..60,000,000 us) and response_timeout_ms (when the verifier stops listening,
-     * 1..60,000 ms, never shorter than the acceptance limit). Both must be JSON integers. The
-     * old ULTRASOUND entry's rounds/max_delay_us are not echo settings and are rejected rather
-     * than reinterpreted. Mirrors ultrasonic_echo_plan_config() on the endpoints.
+     * 1..60,000 ms, never shorter than the acceptance limit). Both must be JSON integers. The HK
+     * settings rounds, max_delay_us and success_threshold are not echo settings and are rejected
+     * rather than reinterpreted. Mirrors ultrasonic_echo_plan_config() on the endpoints.
      */
     public static void validateUltrasoundEchoParameters(JSONObject parameters) {
         if (parameters == null) throw new IllegalArgumentException("Missing ultrasound echo parameters");
-        for (String legacy : new String[]{"rounds", "max_delay_us", "success_threshold"}) {
-            if (parameters.containsKey(legacy))
-                throw new IllegalArgumentException("Ultrasound echo does not take " + legacy);
+        for (String hkSetting : new String[]{"rounds", "max_delay_us", "success_threshold"}) {
+            if (parameters.containsKey(hkSetting))
+                throw new IllegalArgumentException("Ultrasound echo does not take " + hkSetting);
         }
         Object response = parameters.get("max_response_us");
         Object timeout = parameters.get("response_timeout_ms");

@@ -56,7 +56,7 @@ public class BleRssiPlanTest {
         FeasibleChallengeMatcher.validateBleRssiParameters(
                 json("{\"min_rssi_dbm\":20,\"samples\":100,\"timeout_ms\":60000}"));
         String[] invalid = {
-            // The connection-RSSI settings no longer describe the check.
+            // interval_ms is a Wi-Fi RSSI setting, not a BLE one.
             "{\"min_rssi_dbm\":-60,\"samples\":20,\"interval_ms\":100}",
             "{\"min_rssi_dbm\":-60.5,\"samples\":20,\"timeout_ms\":10000}",
             "{\"min_rssi_dbm\":\"-60\",\"samples\":20,\"timeout_ms\":10000}",

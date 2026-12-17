@@ -40,11 +40,11 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
     }
 
     /**
-     * Constructor for SymmetricKeyCryptoSpec with challenge specification for physical presence authentication.
+     * Constructor for SymmetricKeyCryptoSpec carrying a physical presence verification plan.
      * @param cipherAlgorithm The name of cipher algorithm.
      * @param cipherKeySize Cipher key size in bytes.
      * @param macAlgorithm The name of MAC algorithm.
-     * @param challenge Physical presence challenge rule string or JSON.
+     * @param challenge The physical presence verification plan (JSON), or empty for none.
      */
     public SymmetricKeyCryptoSpec(String cipherAlgorithm, int cipherKeySize, String macAlgorithm, String challenge) {
         this.cipherAlgorithm = cipherAlgorithm;
@@ -114,8 +114,8 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
         return macKeySize;
     }
     /**
-     * Gets the physical presence challenge string.
-     * @return Challenge string or JSON.
+     * Gets the physical presence verification plan.
+     * @return The plan JSON, or empty if the key has none.
      */
     public String getChallenge() {
         return challenge;
