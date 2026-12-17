@@ -35,7 +35,7 @@ Run from `entity/python/` so the package is importable:
 cd entity/python
 
 # Compare two recordings; write machine-readable outputs
-python -m ambient_audio compare local.wav peer.wav --json out.json --csv bands.csv
+python -m ambient_audio compare local.wav peer.wav --threshold 0.3 --json out.json --csv bands.csv
 ```
 
 `compare` prints a human summary (per-band max NCC, lag, validity) and,
@@ -72,19 +72,20 @@ A comparison is `accepted` only if inputs are valid (both long enough, both abov
 `min_power_dbfs`, at least one usable band) **and** `final_score >
 similarity_threshold`.
 
-The defaults are **placeholders pending calibration**:
-`similarity_threshold=0.13` (paper reference value only) and
-`min_power_dbfs=-55`. The paper's 0.13 / 40 dB are **not** copied as physical
-constants for our USB microphone — power here is dBFS and must be calibrated
-separately.
+There is **no default threshold**: `score` and `compare` require `--threshold`.
+The C entity passes the plan's `similarity_threshold_milli` (300, i.e. 0.3, in
+the reference catalog). Sound-Proof's 0.13 does not carry over: with this
+implementation, unrelated recordings already score about 0.13.
+`min_power_dbfs=-55` is a placeholder to calibrate for the microphone in use;
+power here is dBFS, not the paper's 40 dB measure.
 
 ## Deviations from Sound-Proof
 
 - Sound-Proof-inspired, not an exact reproduction.
 - Butterworth SOS band filters (zero-phase); the paper does not fix a filter
   family/order.
-- 50 Hz–4 kHz on a USB microphone; thresholds are placeholders, not the paper's
-  0.13 / 40 dB. Power is expressed in dBFS.
+- 50 Hz–4 kHz on a USB microphone; the paper's 0.13 / 40 dB thresholds are not
+  used. Power is expressed in dBFS.
 - One phone compares in the paper; in our system either endpoint may compare for
   its own action (but two computations over the same pair are **not** two
   independent security checks).

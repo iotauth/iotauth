@@ -55,10 +55,11 @@ class CompareConfig:
     filter_order: int = 4  # Butterworth order per band, applied as SOS
     max_lag_ms: float = 150.0  # alignment tolerance, NOT an RTT deadline
     min_duration_s: float = 2.5  # reject recordings shorter than this
-    # Placeholder thresholds -- calibrate on real recordings, do not treat the
-    # paper's 0.13 / 40 dB as physical constants for our USB microphone.
+    # Placeholder -- calibrate on real recordings for the microphone in use.
     min_power_dbfs: float = -55.0
-    similarity_threshold: float = 0.13  # reference value only
+    # Sound-Proof's value, not a usable threshold: unrelated recordings score
+    # about this high here. Callers pass their own (the CLI requires one).
+    similarity_threshold: float = 0.13
     # A band whose energy falls below this fraction of its recording's full-band
     # energy has no usable content. Below it in the local recording (A), the
     # band is skipped and flagged; below it only in the peer's (B), it scores 0.

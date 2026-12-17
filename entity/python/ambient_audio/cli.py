@@ -19,7 +19,8 @@ def _add_config_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--max-lag-ms", type=float, default=CompareConfig.max_lag_ms)
     p.add_argument("--min-duration-s", type=float, default=CompareConfig.min_duration_s)
     p.add_argument("--min-power-dbfs", type=float, default=CompareConfig.min_power_dbfs)
-    p.add_argument("--threshold", type=float, default=CompareConfig.similarity_threshold)
+    # No default: unrelated recordings score about CompareConfig's 0.13.
+    p.add_argument("--threshold", type=float, required=True)
 
 
 def _config_from_args(args: argparse.Namespace) -> CompareConfig:
