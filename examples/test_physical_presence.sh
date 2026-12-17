@@ -5,6 +5,9 @@
 # keys with a verification plan; the Robot runs its local and cooperative checks
 # against the Locker. Expects the auth-server jar and the entity/c physical
 # presence examples (build/robot, build/locker) to be built already.
+#
+# This regenerates the example credentials and Auth databases (cleanAll.sh,
+# then generateAll.sh), replacing any that exist.
 # ==============================================================================
 
 set -e
@@ -14,9 +17,22 @@ echo "======================================================================"
 echo " Project Root: $PROJ_ROOT"
 echo "======================================================================"
 
+AUTH_JAR="$PROJ_ROOT/auth/auth-server/target/auth-server-jar-with-dependencies.jar"
+EXAMPLE_BUILD_DIR="$PROJ_ROOT/entity/c/examples/physical_presence/build"
 # Auth 101's entity port (tcpPort in configs/physical_presence.graph).
 AUTH_PORT=21900
 
+# Check what this needs before cleanAll.sh deletes the current credentials.
+MISSING=false
+for f in "$AUTH_JAR" "$EXAMPLE_BUILD_DIR/robot" "$EXAMPLE_BUILD_DIR/locker"; do
+    if [ ! -f "$f" ]; then
+        echo "[Error] Not built: $f"
+        MISSING=true
+    fi
+done
+if [ "$MISSING" = true ]; then
+    exit 1
+fi
 if (exec 3<>"/dev/tcp/127.0.0.1/$AUTH_PORT") 2>/dev/null; then
     echo "[Error] Port $AUTH_PORT is already in use. Stop the Auth listening on it first."
     exit 1
@@ -59,7 +75,7 @@ cd "$PROJ_ROOT/examples"
 echo ""
 echo "[2/4] Starting Auth Server 101..."
 cd "$PROJ_ROOT/auth/auth-server"
-java -jar target/auth-server-jar-with-dependencies.jar \
+java -jar "$AUTH_JAR" \
   --properties ../properties/exampleAuth101.properties \
   -s "$PASSWORD" > auth_server.log 2>&1 &
 AUTH_PID=$!
@@ -75,7 +91,7 @@ fi
 # 3. Launch Locker Server in Background
 echo ""
 echo "[3/4] Starting Locker Server..."
-cd "$PROJ_ROOT/entity/c/examples/physical_presence/build"
+cd "$EXAMPLE_BUILD_DIR"
 ./locker ../locker.config --comm_type tcp > locker.log 2>&1 &
 LOCKER_PID=$!
 echo "Locker Server PID: $LOCKER_PID. Waiting 1 second..."
