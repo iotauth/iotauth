@@ -108,14 +108,14 @@ if [ "$GEN_CRED_CONFIG" = true ] ; then
 		echo "[Error] Script finished with problems! entityConfigGenerator.js failed. exiting..." ; exit 1
 	fi
 	echo "Generating Auth configuration files..."
-	AUTH_CONFIG_CMD="node authConfigGenerator.js \"$GRAPH_FILE\""
+	AUTH_CONFIG_ARGS=("$GRAPH_FILE")
 	if [ -n "$POLICY_FILE" ]; then
-		AUTH_CONFIG_CMD="$AUTH_CONFIG_CMD --policy \"$POLICY_FILE\""
+		AUTH_CONFIG_ARGS+=(--policy "$POLICY_FILE")
 	fi
 	if [ -n "$CHALLENGES_FILE" ]; then
-		AUTH_CONFIG_CMD="$AUTH_CONFIG_CMD --challenges \"$CHALLENGES_FILE\""
+		AUTH_CONFIG_ARGS+=(--challenges "$CHALLENGES_FILE")
 	fi
-	eval $AUTH_CONFIG_CMD
+	node authConfigGenerator.js "${AUTH_CONFIG_ARGS[@]}"
 	if [ $? -ne 0  ] ; then
 		echo "[Error] Script finished with problems! authConfigGenerator.js failed. exiting..." ; exit 1
 	fi
