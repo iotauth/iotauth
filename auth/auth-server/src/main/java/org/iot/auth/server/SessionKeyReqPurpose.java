@@ -22,9 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A class for describing the purpose of session key requests, solely used by
- * EntityConnectionHandler.
- * 
+ * A class for describing the purpose of session key requests, solely used by EntityConnectionHandler.
  * @author Hokeun Kim
  */
 public class SessionKeyReqPurpose {
@@ -39,8 +37,7 @@ public class SessionKeyReqPurpose {
         final String fileSharing = "FileSharing";
         final String delegation = "delegation";
 
-        // TODO: match JSON string (group, pubTopic, subTopic) and
-        // CommunicationPolicyTable.db (Group, PubTopic, SubTopic)
+        // TODO: match JSON string (group, pubTopic, subTopic) and CommunicationPolicyTable.db (Group, PubTopic, SubTopic)
         Object objTarget = null;
         this.targetType = CommunicationTargetType.UNKNOWN;
 

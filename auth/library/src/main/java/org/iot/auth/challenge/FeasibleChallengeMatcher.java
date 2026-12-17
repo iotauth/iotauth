@@ -710,7 +710,7 @@ public class FeasibleChallengeMatcher {
 
     /**
      * Checks if a challenge method is feasible given the effective requester capabilities and target group capabilities.
-     * 
+     *
      * @param requirements    Requirements JSON object for the method specifying needed requester/target sensors/actuators.
      * @param reqSensors      Effective requester sensors set.
      * @param reqActuators    Effective requester actuators set.

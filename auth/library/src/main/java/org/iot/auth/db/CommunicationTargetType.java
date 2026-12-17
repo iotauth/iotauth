@@ -62,7 +62,8 @@ public enum CommunicationTargetType {
         }
     }
 
-    private static final Map<Integer, CommunicationTargetType> typesByValue = new HashMap<>();
+    private static final Map<Integer, CommunicationTargetType> typesByValue =
+            new HashMap<>();
 
     static {
         for (CommunicationTargetType type : CommunicationTargetType.values()) {

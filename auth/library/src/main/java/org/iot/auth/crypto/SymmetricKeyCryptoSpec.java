@@ -52,7 +52,7 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
 
         this.macAlgorithm = macAlgorithm;
         this.macKeySize = getMacAlgoKeySize(macAlgorithm);
-        
+
         this.challenge = challenge;
     }
 
