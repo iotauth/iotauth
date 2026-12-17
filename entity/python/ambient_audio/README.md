@@ -35,11 +35,14 @@ Run from `entity/python/` so the package is importable:
 cd entity/python
 
 # Compare two recordings; write machine-readable outputs
-python -m ambient_audio compare A.wav B.wav --json out.json --csv bands.csv
+python -m ambient_audio compare local.wav peer.wav --json out.json --csv bands.csv
 ```
 
 `compare` prints a human summary (per-band max NCC, lag, validity) and,
 with `--json`/`--csv`, writes the full result and per-band detail.
+
+The first recording must be this endpoint's own (local) recording and the
+second the peer's: the two are not interchangeable (see the band rule below).
 
 ## How the score is computed
 
@@ -54,9 +57,12 @@ with `--json`/`--csv`, writes the full result and per-band detail.
   normalized by the **full-signal** energy of each band; the maximum absolute
   value within ±`max_lag_ms` (default 150 ms) is the band score. Full-energy
   normalization plus the small lag window prevent a tiny high-lag overlap from
-  inflating the score. A band whose energy is below `band_energy_floor` on either
-  side is skipped (fixed rule, flagged — never cherry-picked).
-- **Final score** = mean of the per-band maxima over **all valid** bands.
+  inflating the score. A band whose energy is below `band_energy_floor` in the
+  **local** recording is skipped (flagged). A band the local recording has but
+  the peer's lacks scores 0, so a peer cannot narrow the score to the few bands
+  it can match (e.g. by sending only a tone at the local mains-hum frequency).
+- **Final score** = mean of the per-band maxima over all bands that are not
+  skipped.
 
 The score is **not a probability**: 0.13 is not "13% co-located".
 
@@ -91,5 +97,6 @@ PYTHONPATH=. .venv/bin/python -m unittest ambient_audio.tests.test_similarity -v
 ```
 
 Synthetic-audio tests pin the scoring: identical and within-window-shifted
-signals score high, uncorrelated signals score low, and silence / too-short /
-non-mono inputs are rejected.
+signals score high, uncorrelated signals score low, a peer that sends only the
+bands it can match scores low, and silence / too-short / non-mono inputs are
+rejected.

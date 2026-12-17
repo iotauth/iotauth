@@ -59,8 +59,9 @@ class CompareConfig:
     # paper's 0.13 / 40 dB as physical constants for our USB microphone.
     min_power_dbfs: float = -55.0
     similarity_threshold: float = 0.13  # reference value only
-    # A band whose per-signal energy falls below this (relative to full-band
-    # energy) is treated as having no usable content: fixed score 0.0, flagged.
+    # A band whose energy falls below this fraction of its recording's full-band
+    # energy has no usable content. Below it in the local recording (A), the
+    # band is skipped and flagged; below it only in the peer's (B), it scores 0.
     band_energy_floor: float = 1e-6
 
 
@@ -190,6 +191,10 @@ def normalized_cross_correlation(
 def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> dict:
     """Compare two recordings and return a full result dict.
 
+    `path_a` must be this endpoint's own (local) recording and `path_b` the
+    peer's: only the local recording decides which bands are scored, so a peer
+    cannot narrow the score to the bands it can match.
+
     The caller gets every intermediate quantity (per-band correlation, lag,
     band energies, powers, clipping) so nothing is silently dropped.
     """
@@ -218,15 +223,17 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
 
         a_be = float(np.dot(a_band, a_band))
         b_be = float(np.dot(b_band, b_band))
-        a_floor = cfg.band_energy_floor * a_energy_total
-        b_floor = cfg.band_energy_floor * b_energy_total
-        skipped = a_be <= a_floor or b_be <= b_floor
-
-        if skipped:
+        if a_be <= cfg.band_energy_floor * a_energy_total:
             band_results.append(BandResult(center, low, high, 0.0, 0, 0.0, a_be, b_be, True))
             continue
 
-        max_ncc, lag = normalized_cross_correlation(a_band, b_band, max_lag_samples)
+        # The local recording has content here. If the peer's has none, the
+        # band scores 0: NCC is scale-invariant, so it is not computed on what
+        # is left of a band the peer filtered out.
+        if b_be <= cfg.band_energy_floor * b_energy_total:
+            max_ncc, lag = 0.0, 0
+        else:
+            max_ncc, lag = normalized_cross_correlation(a_band, b_band, max_lag_samples)
         band_results.append(
             BandResult(
                 center_hz=center,
@@ -241,8 +248,8 @@ def compare(path_a: str, path_b: str, config: CompareConfig | None = None) -> di
             )
         )
 
-    # Final score = mean of per-band max NCC over the VALID (non-skipped) bands.
-    # We never cherry-pick a favorable subset of bands after the fact.
+    # Final score = mean of per-band max NCC over the bands the local recording
+    # has content in (non-skipped), including those that scored 0 above.
     valid_scores = [br.max_ncc for br in band_results if not br.skipped]
     final_score = float(np.mean(valid_scores)) if valid_scores else 0.0
 

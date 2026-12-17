@@ -134,16 +134,16 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     pc = sub.add_parser("compare", help="compare two recordings")
-    pc.add_argument("a")
-    pc.add_argument("b")
+    pc.add_argument("a", help="this endpoint's own (local) recording")
+    pc.add_argument("b", help="the peer's recording")
     pc.add_argument("--json", help="write full result as JSON")
     pc.add_argument("--csv", help="write per-band detail as CSV")
     _add_config_args(pc)
     pc.set_defaults(func=_cmd_compare)
 
     ps = sub.add_parser("score", help="print one machine-readable result line")
-    ps.add_argument("a")
-    ps.add_argument("b")
+    ps.add_argument("a", help="this endpoint's own (local) recording")
+    ps.add_argument("b", help="the peer's recording")
     _add_config_args(ps)
     ps.set_defaults(func=_cmd_score)
 

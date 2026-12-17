@@ -79,6 +79,18 @@ class SimilarityTest(unittest.TestCase):
         self.assertLess(r["final_score"], 0.3)
         self.assertFalse(r["accepted"])
 
+    def test_peer_cannot_choose_the_scored_bands(self):
+        # A peer elsewhere sends only a tone matching the local mains hum. The
+        # bands where the local recording has content and the peer has none must
+        # score 0, not be dropped, or the tone's few bands decide the score.
+        t = np.arange(self.n) / SR
+        a, b = self._path("a.wav"), self._path("b.wav")
+        _write_wav(a, 0.1 * _ambient(6, self.n) + 0.05 * np.sin(2 * np.pi * 60 * t))
+        _write_wav(b, 0.3 * np.sin(2 * np.pi * 60 * t + 1.0))
+        r = compare(a, b, CompareConfig(sample_rate=SR, similarity_threshold=0.3))
+        self.assertLess(r["final_score"], 0.3)
+        self.assertFalse(r["accepted"])
+
     def test_silence_is_rejected(self):
         a, b = self._path("a.wav"), self._path("b.wav")
         _write_wav(a, np.zeros(self.n))
