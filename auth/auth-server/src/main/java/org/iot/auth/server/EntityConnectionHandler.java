@@ -661,7 +661,7 @@ public abstract class EntityConnectionHandler {
                     List<RegisteredEntity> targetEntities =
                             server.getRegisteredEntitiesByGroup((String) reqPurpose.getTarget());
                     cryptoSpec = cryptoSpecWithPhysicalPlan(
-                            requestingEntity, requestResources, targetEntities, communicationPolicy);
+                            requestingEntity, requestResources, targetEntities, communicationPolicy, null);
                 }
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
@@ -682,12 +682,17 @@ public abstract class EntityConnectionHandler {
                 // Construct the verification plan first (throws if a required check has no feasible
                 // mechanism), so that no session key is issued when the plan cannot be constructed.
                 String targetEntityName = reqPurpose.getTargetEntityName();
-                RegisteredEntity targetEntity = (targetEntityName != null)
-                        ? server.getRegisteredEntity(targetEntityName) : null;
-                List<RegisteredEntity> targetEntities = (targetEntity != null)
-                        ? Collections.singletonList(targetEntity) : Collections.emptyList();
-                cryptoSpec = cryptoSpecWithPhysicalPlan(
-                        requestingEntity, requestResources, targetEntities, communicationPolicy);
+                List<RegisteredEntity> targetEntities = Collections.emptyList();
+                if (targetEntityName != null) {
+                    RegisteredEntity targetEntity = server.getRegisteredEntity(targetEntityName);
+                    if (targetEntity == null) {
+                        throw new InvalidSessionKeyTargetException(
+                                "Unknown target entity for action: " + targetEntityName);
+                    }
+                    targetEntities = Collections.singletonList(targetEntity);
+                }
+                cryptoSpec = cryptoSpecWithPhysicalPlan(requestingEntity, requestResources,
+                        targetEntities, communicationPolicy, (String) reqPurpose.getTarget());
 
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
@@ -871,9 +876,10 @@ public abstract class EntityConnectionHandler {
             RegisteredEntity requestingEntity,
             JSONObject requestResources,
             List<RegisteredEntity> targetEntities,
-            CommunicationPolicy communicationPolicy) throws PhysicalVerificationPlanException, SQLException {
+            CommunicationPolicy communicationPolicy,
+            String action) throws PhysicalVerificationPlanException, SQLException {
         String challengeJson = determinePhysicalVerificationChallenge(
-                requestingEntity, requestResources, targetEntities, communicationPolicy);
+                requestingEntity, requestResources, targetEntities, communicationPolicy, action);
         SymmetricKeyCryptoSpec spec = communicationPolicy.getSessionCryptoSpec();
         return new SymmetricKeyCryptoSpec(spec.getCipherAlgorithm(), spec.getCipherKeySize(),
                 spec.getMacAlgorithm(), challengeJson);
@@ -888,16 +894,19 @@ public abstract class EntityConnectionHandler {
      * @param targetEntities Resolved target entities: a group's members, a single named entity, or
      * empty for a solo action with no target entity.
      * @param communicationPolicy Active communication policy.
+     * @param action The requested action for an Action request, or null.
      * @return Formatted Challenge JSON string.
      * @throws PhysicalVerificationPlanException If a required physical presence check has no feasible
      * verification mechanism, so the verification plan cannot be constructed.
      * @throws SQLException If the physical challenge catalog cannot be read.
      */
+    @SuppressWarnings("unchecked")
     private String determinePhysicalVerificationChallenge(
             RegisteredEntity requestingEntity,
             JSONObject requestResources,
             List<RegisteredEntity> targetEntities,
-            CommunicationPolicy communicationPolicy) throws PhysicalVerificationPlanException, SQLException {
+            CommunicationPolicy communicationPolicy,
+            String action) throws PhysicalVerificationPlanException, SQLException {
 
         List<PhysicalChallengeTable> physicalChallenges = server.getPhysicalChallenges();
 
@@ -905,9 +914,13 @@ public abstract class EntityConnectionHandler {
                 requestingEntity, requestResources, targetEntities,
                 communicationPolicy,
                 physicalChallenges);
+        // The plan names the action it was issued for. A target named in an Action request can
+        // then refuse a key issued for another action, whose policy may require other checks.
+        if (action != null) {
+            feasibleSet.put("action", action);
+        }
 
-        getLogger().info("[Feasible Challenge Matcher Output] Verification Plan JSON for {}: {}",
-                requestingEntity.getName(),
+        getLogger().info("Verification plan for {}: {}", requestingEntity.getName(),
                 FeasibleChallengeMatcher.redactSecrets(feasibleSet.toJSONString()));
 
         Object verificationPlanObj = feasibleSet.get("verificationPlan");

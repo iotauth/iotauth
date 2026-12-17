@@ -56,7 +56,10 @@ public class SessionKeyReqPurpose {
                 // An action may optionally name a specific target entity (e.g., a
                 // particular locker identified by a scanned QR code), unlike
                 // "group", which always refers to a whole group.
-                if (purpose.containsKey("target") && purpose.get("target").getClass() == String.class) {
+                if (purpose.containsKey("target")) {
+                    if (!(purpose.get("target") instanceof String)) {
+                        throw new InvalidSessionKeyTargetException("Action target must be an entity name: " + purpose);
+                    }
                     this.targetEntityName = (String) purpose.get("target");
                 }
             }
