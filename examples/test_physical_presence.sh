@@ -14,26 +14,26 @@ echo "======================================================================"
 echo " Project Root: $PROJ_ROOT"
 echo "======================================================================"
 
-# Clean up processes on exit
+# Auth 101's entity port (tcpPort in configs/physical_presence.graph).
+AUTH_PORT=21900
+
+if (exec 3<>"/dev/tcp/127.0.0.1/$AUTH_PORT") 2>/dev/null; then
+    echo "[Error] Port $AUTH_PORT is already in use. Stop the Auth listening on it first."
+    exit 1
+fi
+
+# Stop only the processes this script started.
 cleanup() {
     echo ""
     echo "[Clean] Stopping Auth Server and Locker..."
-    if [ -n "$AUTH_PID" ] && kill -0 "$AUTH_PID" 2>/dev/null; then
-        kill -9 "$AUTH_PID" 2>/dev/null || true
-    fi
-    if [ -n "$LOCKER_PID" ] && kill -0 "$LOCKER_PID" 2>/dev/null; then
-        kill -9 "$LOCKER_PID" 2>/dev/null || true
-    fi
-    pkill -f auth-server-jar-with-dependencies 2>/dev/null || true
-    pkill -f "\./locker \.\./locker\.config" 2>/dev/null || true
-    pkill -f "\./robot \.\./robot\.config" 2>/dev/null || true
+    for pid in $LOCKER_PID $AUTH_PID; do
+        if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+        fi
+    done
 }
 trap cleanup EXIT
-
-# Kill any existing auth-server, locker, or robot processes before start
-pkill -f auth-server-jar-with-dependencies 2>/dev/null || true
-pkill -f "\./locker \.\./locker\.config" 2>/dev/null || true
-pkill -f "\./robot \.\./robot\.config" 2>/dev/null || true
 
 # The Robot's HUMAN_PRESENCE check runs python3 -m human_presence.
 export PYTHONPATH="$PROJ_ROOT/entity/python${PYTHONPATH:+:$PYTHONPATH}"
