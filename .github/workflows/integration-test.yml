@@ -4,9 +4,9 @@
 # tests reuse those artifacts (--no-build --no-setup). If the first test
 # fails, each subsequent script runs its own full build and setup so it is
 # independent. The cpp-interop matrix runs C++ once as a client and once as a
-# server, on separate runners. The gcm-no-hmac matrix runs C, C++ and Python
-# once each as a client and as a server with an AES-128-GCM session key policy
-# without HMAC (Node does not support GCM).
+# server, on separate runners. The gcm-no-hmac matrix runs each language once
+# as a client and once as a server (C to Python, Python to C++, C++ to Node,
+# Node to C) with an AES-128-GCM session key policy without HMAC.
 
 # Author: Hokeun Kim
 
@@ -293,7 +293,8 @@ jobs:
         include:
           - {client: c, server: python}
           - {client: python, server: cpp}
-          - {client: cpp, server: c}
+          - {client: cpp, server: node}
+          - {client: node, server: c}
     steps:
       - name: Check out repository with submodules
         uses: actions/checkout@v4
