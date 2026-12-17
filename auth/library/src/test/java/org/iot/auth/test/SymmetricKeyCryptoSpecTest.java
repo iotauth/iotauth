@@ -15,6 +15,8 @@
 
 package org.iot.auth.test;
 
+import org.iot.auth.crypto.DistributionKey;
+import org.iot.auth.crypto.SessionKey;
 import org.iot.auth.crypto.SymmetricKey;
 import org.iot.auth.crypto.SymmetricKeyCryptoSpec;
 import org.iot.auth.io.Buffer;
@@ -67,6 +69,23 @@ public class SymmetricKeyCryptoSpecTest {
     @Test(expected = IllegalArgumentException.class)
     public void unknownMacIsRejected() {
         SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:MD5");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void noneCipherIsRejected() {
+        SymmetricKeyCryptoSpec.fromSpecString("NONE:SHA256");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void distributionKeyWithoutMacIsRejected() {
+        new DistributionKey(SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE"), 3600 * 1000);
+    }
+
+    @Test
+    public void sessionKeyWithoutMacPrints() {
+        SessionKey key = new SessionKey(1, new String[] {"net1.client"}, 1, "purpose", inOneHour(), 3600 * 1000,
+                SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE"), new String[0]);
+        Assert.assertTrue(key.toString().contains("MacKey: none"));
     }
 
     @Test

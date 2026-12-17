@@ -87,7 +87,8 @@ public class RegisteredEntity {
         }
         this.distKeyValidityPeriod = DateHelper.parseTimePeriod(tableElement.getDistKeyValidityPeriod());
         this.maxSessionKeysPerRequest = tableElement.getMaxSessionKeysPerRequest();
-        this.distCryptoSpec = SymmetricKeyCryptoSpec.fromSpecString(tableElement.getDistCryptoSpec());
+        this.distCryptoSpec = DistributionKey.requireMac(
+                SymmetricKeyCryptoSpec.fromSpecString(tableElement.getDistCryptoSpec()));
         this.active = tableElement.isActive();
         this.backupToAuthIDs = convertStringBackupToAuthIDsToArray(tableElement.getBackupToAuthIDs());
         this.backupFromAuthID = tableElement.getBackupFromAuthID();
@@ -345,7 +346,7 @@ public class RegisteredEntity {
         }
         bufString = buffer.getBufferedString(curIndex);
         curIndex += bufString.length();
-        this.distCryptoSpec = SymmetricKeyCryptoSpec.fromSpecString(bufString.getString());
+        this.distCryptoSpec = DistributionKey.requireMac(SymmetricKeyCryptoSpec.fromSpecString(bufString.getString()));
 
         VariableLengthInt varLenInt = buffer.getVariableLengthInt(curIndex);
         curIndex += varLenInt.getRawBytes().length;

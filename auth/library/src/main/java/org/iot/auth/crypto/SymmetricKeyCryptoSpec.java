@@ -50,7 +50,7 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
 
     public static SymmetricKeyCryptoSpec fromJSONObject(JSONObject jsonObject) {
         CryptoAlgoKeySize cipherAlgoKeySize = fromJSCryptoAlgo((String)jsonObject.get(key.cipher.toString()));
-        CryptoAlgoKeySize hashAlgoKeySize = fromJSCryptoAlgo((String)jsonObject.get(key.mac.toString()));
+        CryptoAlgoKeySize hashAlgoKeySize = fromJSMacAlgo((String)jsonObject.get(key.mac.toString()));
 
         return new SymmetricKeyCryptoSpec(cipherAlgoKeySize.getCryptoAlgo(), cipherAlgoKeySize.getKeySize(),
                 hashAlgoKeySize.getCryptoAlgo());
@@ -61,7 +61,7 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
         String cipherAlgo = stringArray[0];
         String hashAlgo = stringArray[1];
         CryptoAlgoKeySize retCipher = fromJSCryptoAlgo(cipherAlgo);
-        CryptoAlgoKeySize retHash = fromJSCryptoAlgo(hashAlgo);
+        CryptoAlgoKeySize retHash = fromJSMacAlgo(hashAlgo);
 
         return new SymmetricKeyCryptoSpec(retCipher.getCryptoAlgo(), retCipher.getKeySize(), retHash.getCryptoAlgo());
     }
@@ -207,9 +207,14 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
         else if (jsCryptoAlgo.equals("SHA256")) {
             return new CryptoAlgoKeySize("HmacSHA256");
         }
-        else if (jsCryptoAlgo.equals(MAC_NONE)) {
+        throw new IllegalArgumentException("No such JS crypto algorithm: " + jsCryptoAlgo);
+    }
+
+    // NONE is only accepted as the MAC.
+    private static CryptoAlgoKeySize fromJSMacAlgo(String jsMacAlgo) {
+        if (MAC_NONE.equals(jsMacAlgo)) {
             return new CryptoAlgoKeySize();
         }
-        throw new IllegalArgumentException("No such JS crypto algorithm: " + jsCryptoAlgo);
+        return fromJSCryptoAlgo(jsMacAlgo);
     }
 }
