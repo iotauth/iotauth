@@ -19,6 +19,7 @@ echo "======================================================================"
 
 AUTH_JAR="$PROJ_ROOT/auth/auth-server/target/auth-server-jar-with-dependencies.jar"
 EXAMPLE_BUILD_DIR="$PROJ_ROOT/entity/c/examples/physical_presence/build"
+AUTH_LOG="$PROJ_ROOT/auth/auth-server/auth_server.log"
 # Auth 101's entity port (tcpPort in configs/physical_presence.graph).
 AUTH_PORT=21900
 
@@ -114,9 +115,9 @@ sleep 1
 
 echo ""
 echo "======================================================================"
-echo " Auth Server Log Output (Feasible Challenge Matcher):"
+echo " Auth Server Log Output (Verification Plans):"
 echo "======================================================================"
-grep "FeasibleChallengeMatcher" "$PROJ_ROOT/auth/auth-server/auth_server.log" || cat "$PROJ_ROOT/auth/auth-server/auth_server.log"
+grep "Verification plan for" "$AUTH_LOG" || cat "$AUTH_LOG"
 echo "======================================================================"
 
 echo ""
