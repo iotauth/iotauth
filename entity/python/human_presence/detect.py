@@ -26,7 +26,7 @@ DEFAULT_PROTO = os.path.join(HERE, "models", "MobileNetSSD_deploy.prototxt")
 DEFAULT_MODEL = os.path.join(HERE, "models", "MobileNetSSD_deploy.caffemodel")
 
 
-def capture_frame(width, height):
+def capture_frame():
     """Capture one JPEG from the Pi camera, returning its file path."""
     fd, path = tempfile.mkstemp(suffix=".jpg", prefix="human_presence_")
     os.close(fd)
@@ -39,9 +39,9 @@ def capture_frame(width, height):
             "-t",
             "500",
             "--width",
-            str(width),
+            "1280",
             "--height",
-            str(height),
+            "720",
         ],
         check=True,
         stdout=subprocess.DEVNULL,
@@ -77,15 +77,13 @@ def main():
     ap.add_argument("--min-confidence", type=float, default=0.5)
     ap.add_argument("--proto", default=DEFAULT_PROTO)
     ap.add_argument("--model", default=DEFAULT_MODEL)
-    ap.add_argument("--width", type=int, default=1280)
-    ap.add_argument("--height", type=int, default=720)
     args = ap.parse_args()
 
     captured = None
     try:
         image_path = args.image
         if args.capture:
-            image_path = captured = capture_frame(args.width, args.height)
+            image_path = captured = capture_frame()
         count, best = detect_people(image_path, args.proto, args.model, args.min_confidence)
     finally:
         if captured and os.path.exists(captured):
