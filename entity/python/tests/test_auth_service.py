@@ -144,6 +144,13 @@ class AuthServiceTests(unittest.TestCase):
                 with self.assertRaisesRegex(SerializationError, "Unsupported"):
                     parse_session_key_response_payload(payload, config().session)
 
+    def test_malformed_auth_crypto_spec_is_rejected(self):
+        for crypto_spec in ("not json", "[]", '{"cipher":["AES-128-CBC"]}', '{"mac":{}}'):
+            with self.subTest(crypto_spec=crypto_spec):
+                payload = session_key_response_payload(crypto_spec=crypto_spec)
+                with self.assertRaises(SerializationError):
+                    parse_session_key_response_payload(payload, config().session)
+
     def test_session_key_response_adds_keys_to_cache(self):
         key = DistributionKey(
             cipher_key=b"c" * 16,
