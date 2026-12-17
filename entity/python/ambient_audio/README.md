@@ -20,12 +20,14 @@ naturally occurring ambient audio only.
 ## Install
 
 ```bash
+cd entity/python
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt   # numpy, scipy
+.venv/bin/pip install -r ambient_audio/requirements.txt   # numpy, scipy
 ```
 
 The tool only reads WAV files and needs no ALSA; the C entity does the
-recording with `arecord`.
+recording with `arecord`. How the C entity finds this tool (`PYTHONPATH`,
+`AMBIENT_AUDIO_CMD`) is described in `entity/c/physical/README.md`.
 
 ## Usage
 
@@ -35,10 +37,10 @@ Run from `entity/python/` so the package is importable:
 cd entity/python
 
 # One machine-readable result line (what the C entity runs)
-python -m ambient_audio score local.wav peer.wav --threshold 0.3 --max-lag-ms 150 --min-power-dbfs -55
+.venv/bin/python -m ambient_audio score local.wav peer.wav --threshold 0.3 --max-lag-ms 150 --min-power-dbfs -55
 
 # Compare two recordings; write machine-readable outputs
-python -m ambient_audio compare local.wav peer.wav --threshold 0.3 --json out.json --csv bands.csv
+.venv/bin/python -m ambient_audio compare local.wav peer.wav --threshold 0.3 --json out.json --csv bands.csv
 ```
 
 `compare` prints a human summary (per-band max NCC, lag, validity) and,
@@ -126,4 +128,5 @@ PYTHONPATH=. .venv/bin/python -m unittest ambient_audio.tests.test_similarity -v
 Synthetic-audio tests pin the scoring: identical and within-window-shifted
 signals score high, uncorrelated signals score low, a peer that sends only the
 bands it can match scores low, and silence / too-short / non-mono / other-rate
-inputs are rejected.
+inputs are rejected. They also run `score` as the C entity does and check its
+line and exit status.
