@@ -47,11 +47,7 @@ public class SessionKeyReqPurpose {
         if (purpose.containsKey(group)) {
             objTarget = purpose.get(group);
             if (objTarget.getClass() == String.class) {
-                if (purpose.containsKey("resources")) {
-                    this.targetType = CommunicationTargetType.TARGET_GROUP_WITH_RESOURCE;
-                } else {
-                    this.targetType = CommunicationTargetType.TARGET_GROUP;
-                }
+                this.targetType = CommunicationTargetType.TARGET_GROUP;
             }
         } else if (purpose.containsKey(action)) {
             objTarget = purpose.get(action);
@@ -78,11 +74,7 @@ public class SessionKeyReqPurpose {
             objTarget = purpose.get(keyId);
             logger.info("{}", objTarget.getClass());
             if (objTarget.getClass() == Integer.class || objTarget.getClass() == Long.class) {
-                if (purpose.containsKey("resources")) {
-                    this.targetType = CommunicationTargetType.SESSION_KEY_ID_WITH_RESOURCE;
-                } else {
-                    this.targetType = CommunicationTargetType.SESSION_KEY_ID;
-                }
+                this.targetType = CommunicationTargetType.SESSION_KEY_ID;
             }
         } else if (purpose.containsKey(cachedKeys)) {
             objTarget = purpose.get(cachedKeys);

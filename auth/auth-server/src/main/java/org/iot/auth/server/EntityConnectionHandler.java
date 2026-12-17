@@ -651,8 +651,7 @@ public abstract class EntityConnectionHandler {
                 CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
                         requestingEntity, reqPurpose, purpose, requestContext, currentTime);
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
-                // The policy, not the request, decides whether physical checks apply: a Group
-                // request without "resources" must not skip them.
+                // The policy, not the request, decides whether physical checks apply.
                 if (hasPhysicalPresenceChecks(communicationPolicy)) {
                     if (reqPurpose.getTargetType() != CommunicationTargetType.TARGET_GROUP) {
                         throw new PhysicalVerificationPlanException(
@@ -662,28 +661,8 @@ public abstract class EntityConnectionHandler {
                     List<RegisteredEntity> targetEntities =
                             server.getRegisteredEntitiesByGroup((String) reqPurpose.getTarget());
                     cryptoSpec = cryptoSpecWithPhysicalPlan(
-                            requestingEntity, null, targetEntities, communicationPolicy);
+                            requestingEntity, requestResources, targetEntities, communicationPolicy);
                 }
-                // generate session keys
-                SessionKeyPurpose sessionKeyPurpose =
-                        new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
-                getLogger().debug("numKeys {}", sessionKeyReq.getNumKeys());
-                sessionKeyList = server.generateSessionKeys(requestingEntity.getName(),
-                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose, cryptoSpec);
-                break;
-            }
-            case TARGET_GROUP_WITH_RESOURCE: {
-                CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
-                        requestingEntity, reqPurpose, purpose, requestContext, currentTime);
-                verifyPolicyResources(communicationPolicy, requestResources, purpose);
-
-                // Construct the verification plan first (throws if a required check has no feasible
-                // mechanism), so that no session key is issued when the plan cannot be constructed.
-                String targetGroup = (String) reqPurpose.getTarget();
-                List<RegisteredEntity> targetEntities = server.getRegisteredEntitiesByGroup(targetGroup);
-                cryptoSpec = cryptoSpecWithPhysicalPlan(
-                        requestingEntity, requestResources, targetEntities, communicationPolicy);
-
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
                         new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
@@ -699,7 +678,6 @@ public abstract class EntityConnectionHandler {
             case ACTION: {
                 CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
                         requestingEntity, reqPurpose, purpose, requestContext, currentTime);
-                verifyPolicyResources(communicationPolicy, requestResources, purpose);
 
                 // Construct the verification plan first (throws if a required check has no feasible
                 // mechanism), so that no session key is issued when the plan cannot be constructed.
@@ -735,22 +713,44 @@ public abstract class EntityConnectionHandler {
             }
             // If a session key id is specified, derive the keys from DB
             case SESSION_KEY_ID: {
-                SessionKeysAndSpec keysAndSpec = handleSessionKeyIdRequest(requestingEntity, reqPurpose);
-                if (keysAndSpec == null) {
-                    return null;
+                Object objTarget = reqPurpose.getTarget();
+                getLogger().debug("objTarget class: {}", objTarget.getClass());
+                long sessionKeyID = -1;
+                if (objTarget.getClass() == Integer.class) {
+                    sessionKeyID = (long)(Integer)objTarget;
                 }
-                sessionKeyList = keysAndSpec.getSessionKeys();
-                cryptoSpec = keysAndSpec.getSpec();
-                break;
-            }
-            case SESSION_KEY_ID_WITH_RESOURCE: {
-                SessionKeysAndSpec keysAndSpec = handleSessionKeyIdRequest(requestingEntity, reqPurpose);
-                if (keysAndSpec == null) {
-                    return null;
+                else if (objTarget.getClass() == Long.class) {
+                    sessionKeyID = (Long)objTarget;
                 }
-                sessionKeyList = keysAndSpec.getSessionKeys();
-                cryptoSpec = keysAndSpec.getSpec();
-                // Return the original Auth-selected plan bound to this key.
+                else {
+                    throw new RuntimeException("Wrong class for session key ID!");
+                }
+                int authID = AuthDB.decodeAuthIDFromSessionKeyID(sessionKeyID);
+                getLogger().info("ID of Auth that generated this key: {}", authID);
+
+                if (authID == server.getAuthID()) {
+                    getLogger().info("This session key was generated by me.");
+                    SessionKey sessionKey = server.getSessionKeyByID(sessionKeyID);
+
+                    // Checks if session key ID meets the communication policy.
+                    if (!CommunicationPolicyChecker.checkSessionKeyCommunicationPolicy(
+                            server, requestingEntity.getGroup(), requestingEntity.getName(), sessionKey)) {
+                        throw new RuntimeException("Session key communication policy check failed.");
+                    }
+
+                    sessionKeyList = new LinkedList<>();
+                    sessionKeyList.add(sessionKey);
+                    cryptoSpec = sessionKey.getCryptoSpec();
+                    server.addSessionKeyOwner(sessionKeyID, requestingEntity.getName());
+                }
+                else {
+                    // TODO: if authID is not my ID, then send request via HTTPS
+                    getLogger().info("This session key was generated by someone else");
+                    AuthSessionKeyReqMessage authSessionKeyReqMessage = new AuthSessionKeyReqMessage(sessionKeyID,
+                            requestingEntity.getName(), requestingEntity.getGroup(), -1);
+                    return sendAuthSessionKeyReq(authID, authSessionKeyReqMessage);
+                }
+
                 break;
             }
             // If ID of the Auth who caches the keys is specified, talk to that Auth.
@@ -836,63 +836,6 @@ public abstract class EntityConnectionHandler {
                     "Context verification failed for policy: " + purpose);
         }
         return communicationPolicy;
-    }
-
-    /**
-     * Common helper to verify requested physical resources against communication policy requirements.
-     */
-    private void verifyPolicyResources(CommunicationPolicy policy, JSONObject requestResources, JSONObject purpose)
-            throws InvalidSessionKeyTargetException {
-        if (policy != null && policy.getContext() != null) {
-            if (!ResourceVerifier.verifyResources(policy.getContext(), requestResources)) {
-                throw new InvalidSessionKeyTargetException(
-                        "Resource verification failed for policy: " + purpose);
-            }
-        }
-    }
-
-    /**
-     * Common helper method for handling session key retrieval by SESSION_KEY_ID or SESSION_KEY_ID_WITH_RESOURCE.
-     */
-    private SessionKeysAndSpec handleSessionKeyIdRequest(
-            RegisteredEntity requestingEntity, SessionKeyReqPurpose reqPurpose)
-            throws IOException, ParseException, SQLException, ClassNotFoundException {
-        Object objTarget = reqPurpose.getTarget();
-        getLogger().debug("objTarget class: {}", objTarget.getClass());
-        long sessionKeyID = -1;
-        if (objTarget.getClass() == Integer.class) {
-            sessionKeyID = (long)(Integer)objTarget;
-        }
-        else if (objTarget.getClass() == Long.class) {
-            sessionKeyID = (Long)objTarget;
-        }
-        else {
-            throw new RuntimeException("Wrong class for session key ID!");
-        }
-        int authID = AuthDB.decodeAuthIDFromSessionKeyID(sessionKeyID);
-        getLogger().info("ID of Auth that generated this key: {}", authID);
-
-        if (authID == server.getAuthID()) {
-            getLogger().info("This session key was generated by me.");
-            SessionKey sessionKey = server.getSessionKeyByID(sessionKeyID);
-
-            if (!CommunicationPolicyChecker.checkSessionKeyCommunicationPolicy(
-                    server, requestingEntity.getGroup(), requestingEntity.getName(), sessionKey)) {
-                throw new RuntimeException("Session key communication policy check failed.");
-            }
-
-            List<SessionKey> sessionKeyList = new LinkedList<>();
-            sessionKeyList.add(sessionKey);
-            SymmetricKeyCryptoSpec cryptoSpec = sessionKey.getCryptoSpec();
-            server.addSessionKeyOwner(sessionKeyID, requestingEntity.getName());
-            return new SessionKeysAndSpec(sessionKeyList, cryptoSpec);
-        }
-        else {
-            getLogger().info("This session key was generated by someone else");
-            AuthSessionKeyReqMessage authSessionKeyReqMessage = new AuthSessionKeyReqMessage(sessionKeyID,
-                    requestingEntity.getName(), requestingEntity.getGroup(), -1);
-            return sendAuthSessionKeyReq(authID, authSessionKeyReqMessage);
-        }
     }
 
     /**

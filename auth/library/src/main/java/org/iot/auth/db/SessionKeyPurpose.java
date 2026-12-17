@@ -30,8 +30,7 @@ public class SessionKeyPurpose {
      * action with no target entity, and ignored for all other target types.
      */
     public SessionKeyPurpose(CommunicationTargetType targetType, String target, String targetEntityName) {
-        if (targetType == CommunicationTargetType.TARGET_GROUP ||
-                targetType == CommunicationTargetType.TARGET_GROUP_WITH_RESOURCE) {
+        if (targetType == CommunicationTargetType.TARGET_GROUP) {
             this.targetType = "Group";
         }
         else if (targetType == CommunicationTargetType.PUBLISH_TOPIC ||

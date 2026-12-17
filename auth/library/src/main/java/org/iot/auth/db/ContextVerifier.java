@@ -18,6 +18,9 @@ package org.iot.auth.db;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -49,6 +52,14 @@ import org.slf4j.LoggerFactory;
 public class ContextVerifier {
 
     /**
+     * Policy context keys for physical presence checks. The verification plan handles them,
+     * so they are not context conditions on the request.
+     */
+    private static final Set<String> PHYSICAL_PRESENCE_KEYS = new HashSet<>(Arrays.asList(
+            "PhysicalPresenceRequirements", "PhysicalPresenceFreshnessMs",
+            "TargetLocalChecks", "RequesterLocalChecks"));
+
+    /**
      * Verifies that the context in the session key request purpose satisfies all
      * conditions in the communication policy's context requirements.
      *
@@ -69,14 +80,10 @@ public class ContextVerifier {
             return false;
         }
 
-        // Check if there are actual context conditions (ignoring physical challenge keys)
+        // Check if there are actual context conditions (ignoring physical presence keys)
         boolean hasContextConditions = false;
         for (Object keyObj : policyContext.keySet()) {
-            String conditionName = (String) keyObj;
-            if (!"Resources".equals(conditionName) && !"PhysicalPresenceRequirements".equals(conditionName)
-                    && !"PhysicalPresenceFreshnessMs".equals(conditionName)
-                    && !"TargetLocalChecks".equals(conditionName)
-                    && !"RequesterLocalChecks".equals(conditionName)) {
+            if (!PHYSICAL_PRESENCE_KEYS.contains(keyObj)) {
                 hasContextConditions = true;
                 break;
             }
@@ -93,10 +100,7 @@ public class ContextVerifier {
 
         for (Object keyObj : policyContext.keySet()) {
             String conditionName = (String) keyObj;
-            if ("Resources".equals(conditionName) || "PhysicalPresenceRequirements".equals(conditionName)
-                    || "PhysicalPresenceFreshnessMs".equals(conditionName)
-                    || "TargetLocalChecks".equals(conditionName)
-                    || "RequesterLocalChecks".equals(conditionName)) {
+            if (PHYSICAL_PRESENCE_KEYS.contains(conditionName)) {
                 continue;
             }
             JSONObject requirement = (JSONObject) policyContext.get(conditionName);
