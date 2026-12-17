@@ -16,8 +16,9 @@
 package org.iot.auth.exception;
 
 /**
- * Exception for when Auth cannot construct a verification plan for a session key request,
- * because no feasible verification mechanism exists for one or more required physical presence checks.
+ * Exception for when Auth cannot construct a verification plan for a session key request, for
+ * example because a required physical presence check has no feasible verification mechanism, or
+ * the request type does not support physical presence checks.
  * @author Dongha Kim
  */
 public class PhysicalVerificationPlanException extends Exception {

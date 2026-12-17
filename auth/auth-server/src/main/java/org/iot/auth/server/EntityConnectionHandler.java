@@ -653,11 +653,6 @@ public abstract class EntityConnectionHandler {
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
                 // The policy, not the request, decides whether physical checks apply.
                 if (hasPhysicalPresenceChecks(communicationPolicy)) {
-                    if (reqPurpose.getTargetType() != CommunicationTargetType.TARGET_GROUP) {
-                        throw new PhysicalVerificationPlanException(
-                                "Physical presence checks are not supported for target type "
-                                + reqPurpose.getTargetType());
-                    }
                     List<RegisteredEntity> targetEntities =
                             server.getRegisteredEntitiesByGroup((String) reqPurpose.getTarget());
                     cryptoSpec = cryptoSpecWithPhysicalPlan(
@@ -822,7 +817,7 @@ public abstract class EntityConnectionHandler {
     private CommunicationPolicy validateAndGetCommunicationPolicy(
             RegisteredEntity requestingEntity, SessionKeyReqPurpose reqPurpose, JSONObject purpose,
             JSONObject requestContext, long currentTime)
-            throws InvalidSessionKeyTargetException, SQLException {
+            throws InvalidSessionKeyTargetException, SQLException, PhysicalVerificationPlanException {
         CommunicationPolicy communicationPolicy = server.getCommunicationPolicy(requestingEntity.getGroup(),
                 reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
         if (communicationPolicy == null) {
@@ -839,6 +834,14 @@ public abstract class EntityConnectionHandler {
                 && !ContextVerifier.verifyContext(communicationPolicy.getContext(), requestContext)) {
             throw new InvalidSessionKeyTargetException(
                     "Context verification failed for policy: " + purpose);
+        }
+        // Only Group and Action requests get a verification plan. Any other request type would be
+        // issued a key without the policy's physical presence checks.
+        if (hasPhysicalPresenceChecks(communicationPolicy)
+                && reqPurpose.getTargetType() != CommunicationTargetType.TARGET_GROUP
+                && reqPurpose.getTargetType() != CommunicationTargetType.ACTION) {
+            throw new PhysicalVerificationPlanException(
+                    "Physical presence checks are not supported for target type " + reqPurpose.getTargetType());
         }
         return communicationPolicy;
     }
