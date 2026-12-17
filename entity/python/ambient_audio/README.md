@@ -1,6 +1,6 @@
 # Ambient-audio similarity (Sound-Proof-inspired)
 
-Capture + similarity tool for physical-context verification based on
+Similarity tool for physical-context verification based on
 **passive ambient sound**: two endpoints each record their surroundings and
 the recordings are compared for time/frequency similarity. It backs the
 `AMBIENT_AUDIO` method of the `SHARED_ACOUSTIC_ENVIRONMENT` check: the C entity
@@ -24,8 +24,8 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt   # numpy, scipy
 ```
 
-Capture additionally needs ALSA (`arecord`, `amixer`) and runs on the Pi only.
-Analysis (`compare`, `benchmark`) has no ALSA dependency.
+The tool only reads WAV files and needs no ALSA; the C entity does the
+recording with `arecord`.
 
 ## Usage
 
@@ -33,9 +33,6 @@ Run from `entity/python/` so the package is importable:
 
 ```bash
 cd entity/python
-
-# Record a 3 s clip on a Pi (USB mic is plughw:3,0 in this testbed)
-python -m ambient_audio capture clip.wav --duration 3 --device plughw:3,0
 
 # Compare two recordings; write machine-readable outputs
 python -m ambient_audio compare A.wav B.wav --json out.json --csv bands.csv
@@ -49,11 +46,8 @@ with `--json`/`--csv`, writes the full result and per-band detail.
 
 ## How the score is computed
 
-- **Capture** (`capture.py`): mono 16-bit PCM at 48 kHz. A short warmup is
-  recorded and discarded so stale buffered audio is excluded. The JSON sidecar
-  records requested vs. actual sample count, clipping, and the mixer snapshot
-  (gain / AGC / noise-suppression controls). A clip whose sample count cannot be
-  established is not a valid verification input.
+- **Input**: mono 16-bit PCM WAV at 48 kHz (`--sample-rate`), as the C entity
+  records it.
 - **Preprocessing** (`similarity.py`): DC removal, global power in **dBFS**
   (0 dBFS = full-scale sine), clipping fraction.
 - **Band split**: ISO 1/3-octave bands, centers 50 Hz–4 kHz, as 4th-order

@@ -2,7 +2,6 @@
 
 Subcommands:
   compare   A.wav B.wav   -> similarity score + per-band detail (human + JSON/CSV)
-  capture   OUT.wav       -> record a fresh clip from the microphone (Pi only)
   benchmark A.wav B.wav   -> repeat compare N times, report processing-time stats
 """
 
@@ -12,7 +11,6 @@ import argparse
 import csv
 import json
 import statistics
-import sys
 
 from .similarity import CompareConfig, compare
 
@@ -158,23 +156,6 @@ def _cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_capture(args: argparse.Namespace) -> int:
-    from .capture import capture as do_capture  # ALSA only needed here
-
-    meta = do_capture(
-        args.out,
-        duration_s=args.duration,
-        device=args.device,
-        sample_rate=args.sample_rate,
-    )
-    print(json.dumps(meta, indent=2))
-    if meta["capture_error"]:
-        return 1
-    if not meta["sample_count_ok"]:
-        print("WARNING: actual sample count differs from expected", file=sys.stderr)
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ambient_audio")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -199,13 +180,6 @@ def main(argv: list[str] | None = None) -> int:
     ps.add_argument("b")
     _add_config_args(ps)
     ps.set_defaults(func=_cmd_score)
-
-    pp = sub.add_parser("capture", help="record a clip from the microphone (Pi only)")
-    pp.add_argument("out")
-    pp.add_argument("--duration", type=float, default=3.0)
-    pp.add_argument("--device", default="plughw:3,0")
-    pp.add_argument("--sample-rate", type=int, default=48000)
-    pp.set_defaults(func=_cmd_capture)
 
     args = parser.parse_args(argv)
     return args.func(args)
