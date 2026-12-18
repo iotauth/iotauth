@@ -13,9 +13,11 @@ from .keys import DistributionKey
 AES_128_KEY_SIZE = 16
 AES_128_CBC_IV_SIZE = 16
 AES_128_CTR_IV_SIZE = 16
-AES_128_GCM_IV_SIZE = 12
 # AES-GCM uses a 12-byte nonce. As in the C and C++ APIs, the message still
-# has a 16-byte IV field, and only its first 12 bytes are the nonce.
+# has a 16-byte IV field, and only its first 12 bytes are the nonce. The field
+# stays 16 bytes so that every AES-128 mode has the same message format as the
+# C API, which always writes a 16-byte IV.
+AES_128_GCM_IV_SIZE = 12
 AES_128_GCM_IV_FIELD_SIZE = 16
 AES_GCM_TAG_SIZE = 12
 HMAC_SHA256_SIZE = 32

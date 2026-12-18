@@ -76,9 +76,29 @@ public class SymmetricKeyCryptoSpecTest {
         SymmetricKeyCryptoSpec.fromSpecString("NONE:SHA256");
     }
 
-    @Test(expected = IllegalArgumentException.class)
-    public void distributionKeyWithoutMacIsRejected() {
-        new DistributionKey(SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE"), 3600 * 1000);
+    @Test
+    public void distributionKeyWithoutMac() throws Exception {
+        DistributionKey key = new DistributionKey(SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE"),
+                3600 * 1000);
+        Assert.assertNull(key.getMacKeyVal());
+        Assert.assertTrue(key.toString().contains("MacKey: none"));
+        Buffer plain = new Buffer("hello".getBytes());
+        Assert.assertArrayEquals(plain.getRawBytes(),
+                key.decryptVerify(key.encryptAuthenticate(plain)).getRawBytes());
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void macOperationWithoutMacIsRejected() throws Exception {
+        SymmetricKey key = new SymmetricKey(
+                SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE"), inOneHour());
+        key.authenticateAttachMac(new Buffer("hello".getBytes()));
+    }
+
+    @Test
+    public void warnIfNoMacAcceptsBothSpecs() {
+        // Only logs; it must not reject either spec.
+        SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:NONE").warnIfNoMac("test", true);
+        SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:SHA256").warnIfNoMac("test", true);
     }
 
     @Test

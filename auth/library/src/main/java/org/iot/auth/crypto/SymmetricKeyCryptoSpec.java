@@ -16,12 +16,21 @@
 package org.iot.auth.crypto;
 
 import org.json.simple.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * A class for symmetric key cryptography specifications
+ * A class for symmetric key cryptography specifications, written as "CIPHER:MAC" such as "AES-128-CBC:SHA256".
+ * <p>
+ * Encryption-only crypto specs are a supported feature: a MAC of "NONE" (such as "AES-128-CTR:NONE") means
+ * messages are encrypted but carry no MAC tag, which saves the tag and the MAC computation on constrained devices.
+ * Such messages are not integrity protected unless the cipher itself authenticates them (AES-128-GCM does).
+ * Because skipping the MAC is easy to do by mistake, Auth logs a warning for each encryption-only spec it loads.
+ * The cipher cannot be NONE.
  * @author Hokeun Kim
  */
 public class SymmetricKeyCryptoSpec extends CryptoSpec {
+    private static final Logger logger = LoggerFactory.getLogger(SymmetricKeyCryptoSpec.class);
 
     private enum key {
         cipher,
@@ -100,6 +109,24 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
      */
     public boolean hasMac() {
         return !macAlgorithm.equals("");
+    }
+
+    /**
+     * Logs a warning if this spec is encryption only (its MAC is NONE), so the user can check that skipping
+     * the MAC was intended and not an oversight.
+     * @param usage What this spec is used for, such as "session keys of policy 3".
+     * @param isDistributionKey Whether this spec is for a distribution key.
+     */
+    public void warnIfNoMac(String usage, boolean isDistributionKey) {
+        if (hasMac()) {
+            return;
+        }
+        logger.warn("The crypto spec {} for {} has no MAC (encryption only). If this is intended, "
+                + "ignore this warning; otherwise, set a MAC such as SHA256.", toSpecString(), usage);
+        if (isDistributionKey) {
+            logger.warn("The C and Node.js entities in this repository always use a MAC for messages under "
+                    + "a distribution key, and Auth migration needs one, so {} will not work with them.", usage);
+        }
     }
     public String getCipherAlgorithm() {
         return cipherAlgorithm;
