@@ -124,6 +124,17 @@ public class SymmetricKeyCryptoSpecTest {
     }
 
     @Test
+    public void gcmKeyMatchesTheCApi() throws Exception {
+        SymmetricKey key = new SymmetricKey(
+                SymmetricKeyCryptoSpec.fromSpecString("AES-128-GCM:NONE"), inOneHour());
+        Buffer plain = new Buffer("hello".getBytes());
+        Buffer encrypted = key.encryptAuthenticate(plain);
+        // As in the C API: a 12-byte IV field, the ciphertext, and a 12-byte GCM tag.
+        Assert.assertEquals(12 + 5 + 12, encrypted.length());
+        Assert.assertArrayEquals(plain.getRawBytes(), key.decryptVerify(encrypted).getRawBytes());
+    }
+
+    @Test
     public void keyWithMac() throws Exception {
         SymmetricKey key = new SymmetricKey(
                 SymmetricKeyCryptoSpec.fromSpecString("AES-128-CBC:SHA256"), inOneHour());
