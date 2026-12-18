@@ -65,7 +65,7 @@ trap cleanup EXIT
 
 # The Robot's HUMAN_PRESENCE check runs $HUMAN_PRESENCE_CMD, by default
 # python3 -m human_presence. Unless it is set, use a stub that reports nobody.
-export PYTHONPATH="$PROJ_ROOT/entity/c/physical/python${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$PROJ_ROOT/entity/c/examples/physical_presence${PYTHONPATH:+:$PYTHONPATH}"
 if [ -z "$HUMAN_PRESENCE_CMD" ]; then
     STUB_DIR="$(mktemp -d)"
     printf '#!/bin/sh\necho "PERSON present=0 count=0 confidence=0.000"\n' \
