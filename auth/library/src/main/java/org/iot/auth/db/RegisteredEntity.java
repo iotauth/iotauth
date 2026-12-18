@@ -51,6 +51,12 @@ public class RegisteredEntity {
     private DistributionKey distributionKey = null;
     private PublicKey publicKey;
     private MigrationToken migrationToken = null;
+    // JSON string describing physical resources (sensors and actuators) registered for this entity
+    private String resources = null;
+    // Network address this entity's server listens on, for a TCP handshake transport chosen for a
+    // session key request targeting it. Null/-1 if this entity is not a connectable server.
+    private String host = null;
+    private int port = -1;
 
     private static int[] convertStringBackupToAuthIDsToArray(String strBackupToAuthIDs) {
         if (strBackupToAuthIDs == null || strBackupToAuthIDs.length() == 0) {
@@ -88,6 +94,7 @@ public class RegisteredEntity {
         this.distKeyValidityPeriod = DateHelper.parseTimePeriod(tableElement.getDistKeyValidityPeriod());
         this.maxSessionKeysPerRequest = tableElement.getMaxSessionKeysPerRequest();
         this.distCryptoSpec = SymmetricKeyCryptoSpec.fromSpecString(tableElement.getDistCryptoSpec());
+        this.distCryptoSpec.warnIfNoMac("distribution key of " + this.name, true);
         this.active = tableElement.isActive();
         this.backupToAuthIDs = convertStringBackupToAuthIDsToArray(tableElement.getBackupToAuthIDs());
         this.backupFromAuthID = tableElement.getBackupFromAuthID();
@@ -97,6 +104,9 @@ public class RegisteredEntity {
             this.migrationToken = new MigrationToken(this.distCryptoSpec.makeMacOnly(),
                     new Buffer(tableElement.getMigrationTokenVal()));
         }
+        this.resources = tableElement.getResources();
+        this.host = tableElement.getHost();
+        this.port = tableElement.getPort();
     }
 
     public RegisteredEntityTable toRegisteredEntityTable(Buffer serializedDistributionKeyValue,
@@ -146,6 +156,9 @@ public class RegisteredEntity {
         if (migrationToken != null) {
             tableElement.setMigrationTokenVal(migrationToken.serialize().getRawBytes());
         }
+        tableElement.setResources(resources);
+        tableElement.setHost(host);
+        tableElement.setPort(port);
         return tableElement;
     }
 
@@ -197,6 +210,28 @@ public class RegisteredEntity {
     }
     public int getBackupFromAuthID() {
         return backupFromAuthID;
+    }
+
+    /**
+     * Gets the JSON string describing physical resources (sensors and actuators) of this entity.
+     * @return Resources JSON string, or null if not defined.
+     */
+    public String getResources() {
+        return resources;
+    }
+
+    /**
+     * Gets the host address this entity's server listens on, or null if not a connectable server.
+     */
+    public String getHost() {
+        return host;
+    }
+
+    /**
+     * Gets the port this entity's server listens on, or -1 if not a connectable server.
+     */
+    public int getPort() {
+        return port;
     }
 
     public String toString() {
@@ -346,6 +381,7 @@ public class RegisteredEntity {
         bufString = buffer.getBufferedString(curIndex);
         curIndex += bufString.length();
         this.distCryptoSpec = SymmetricKeyCryptoSpec.fromSpecString(bufString.getString());
+        this.distCryptoSpec.warnIfNoMac("distribution key of " + this.name, true);
 
         VariableLengthInt varLenInt = buffer.getVariableLengthInt(curIndex);
         curIndex += varLenInt.getRawBytes().length;

@@ -196,6 +196,14 @@ public class AuthDB {
                                                 SessionKeyPurpose sessionKeyPurpose, String[] expectedOwnerGroups)
             throws IOException, SQLException, ClassNotFoundException
     {
+        return generateSessionKeys(authID, owner, numKeys, communicationPolicy,
+                sessionKeyPurpose, expectedOwnerGroups, communicationPolicy.getSessionCryptoSpec());
+    }
+
+    public List<SessionKey> generateSessionKeys(int authID, String owner, int numKeys,
+            CommunicationPolicy communicationPolicy, SessionKeyPurpose sessionKeyPurpose,
+            String[] expectedOwnerGroups, SymmetricKeyCryptoSpec cryptoSpec)
+            throws IOException, SQLException, ClassNotFoundException {
         List<SessionKey> sessionKeyList = new LinkedList<>();
 
         String value = sqLiteConnector.selectMetaDataValue(MetaDataTable.key.SessionKeyCount.name());
@@ -210,7 +218,7 @@ public class AuthDB {
                     owner == null ? null : owner.split(SessionKey.SESSION_KEY_OWNER_NAME_DELIM),
                     communicationPolicy.getMaxNumSessionKeyOwners(), sessionKeyPurpose.toString(),
                     new Date().getTime() + communicationPolicy.getAbsValidity(), communicationPolicy.getRelValidity(),
-                    communicationPolicy.getSessionCryptoSpec(),
+                    cryptoSpec,
                     expectedOwnerGroups);
             sessionKeyList.add(sessionKey);
         }
@@ -582,5 +590,9 @@ public class AuthDB {
     public boolean removePrivilege(String privilegeType, String privilegedGroup, String subjectGroup, String objectGroup)
             throws SQLException, ClassNotFoundException {
         return sqLiteConnector.deletePrivilegeByKey(privilegeType, privilegedGroup, subjectGroup, objectGroup);
+    }
+
+    public List<PhysicalChallengeTable> selectAllPhysicalChallenges() throws SQLException {
+        return sqLiteConnector.selectAllPhysicalChallenges();
     }
 }

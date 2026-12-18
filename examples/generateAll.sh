@@ -16,6 +16,8 @@ GEN_CRED_CONFIG=true
 GEN_AUTH_DB=true
 # Remove files after DB generation
 REMOVE_FILES_AFTER_DB_GEN=true
+# Physical context challenges file (none unless -ch is given)
+CHALLENGES_FILE=""
 
 # parsing command line arguments
 # -n for number of nets, -d for DB protection method and -a for host port assignment
@@ -48,6 +50,10 @@ do
 			POLICY_FILE="$2"
 			shift
 		;;
+		-ch|--challenges)
+			CHALLENGES_FILE="$2"
+			shift
+		;;
 		*)
 			# unknown option
 		;;
@@ -67,9 +73,10 @@ if [ "$SHOW_HELP" = true ] ; then
 	echo "  -lc,--leave-cred-config         Leave credentials and config files after DB generation."
 	echo "  -p,--password                   Password passed for credential generation."
 	echo "                                  (Must not be used for actual deployment.)"
-	echo "  -po,--policy <file>                 Path to communication policy JSON file."
+	echo "  -po,--policy <file>             Path to communication policy JSON file."
 	echo "                                  If provided, only the policies defined in the file"
 	echo "                                  will be generated instead of the default policies."
+	echo "  -ch,--challenges <file>         Path to physical context challenges JSON file."
 	echo "  -h,--help                       Show this help."
 	exit 1
 fi
@@ -103,11 +110,14 @@ if [ "$GEN_CRED_CONFIG" = true ] ; then
 		echo "[Error] Script finished with problems! entityConfigGenerator.js failed. exiting..." ; exit 1
 	fi
 	echo "Generating Auth configuration files..."
+	AUTH_CONFIG_ARGS=("$GRAPH_FILE")
 	if [ -n "$POLICY_FILE" ]; then
-		node authConfigGenerator.js "$GRAPH_FILE" --policy "$POLICY_FILE"
-	else
-		node authConfigGenerator.js "$GRAPH_FILE"
+		AUTH_CONFIG_ARGS+=(--policy "$POLICY_FILE")
 	fi
+	if [ -n "$CHALLENGES_FILE" ]; then
+		AUTH_CONFIG_ARGS+=(--challenges "$CHALLENGES_FILE")
+	fi
+	node authConfigGenerator.js "${AUTH_CONFIG_ARGS[@]}"
 	if [ $? -ne 0  ] ; then
 		echo "[Error] Script finished with problems! authConfigGenerator.js failed. exiting..." ; exit 1
 	fi

@@ -10,6 +10,7 @@ source "$SCRIPT_DIR/common.sh"
 CLIENT_IMPLEMENTATION=""
 SERVER_IMPLEMENTATION=""
 PERMANENT_DISTRIBUTION_KEY=false
+POLICY_FILE=""
 PYTHON_CLIENT_CONFIG=""
 PYTHON_SERVER_CONFIG="$SST_ROOT/entity/node/example_entities/configs/net1/server.config"
 
@@ -26,6 +27,7 @@ usage() {
 	echo "  --permanent-distribution-key"
 	echo "                              Use the permanent distribution-key Python client."
 	echo "  --password <password>       Auth password used for generation and Auth101."
+	echo "  --policy <file>             Communication policy JSON file passed to generateAll.sh (not with --no-setup)."
 	echo "  --client-timeout <seconds>  Maximum time for the client scenario. Default: 45."
 	echo "  --service-timeout <seconds> Maximum time to wait for services. Default: 45."
 	echo "  --no-build                  Skip Maven and entity build steps."
@@ -40,6 +42,7 @@ usage() {
 	echo "  $0 --client python --server node"
 	echo "  $0 --client cpp --server python --no-build --no-setup"
 	echo "  $0 --client python --server python --permanent-distribution-key"
+	echo "  $0 --client c --server python --policy ../policies/server_client_gcm_no_hmac.json"
 }
 
 require_option_value() {
@@ -79,6 +82,14 @@ parse_runner_args() {
 			--password)
 				require_option_value "$1" "$#"
 				AUTH_PASSWORD="$2"
+				shift
+				;;
+			--policy=*)
+				POLICY_FILE="${1#*=}"
+				;;
+			--policy)
+				require_option_value "$1" "$#"
+				POLICY_FILE="$2"
 				shift
 				;;
 			--client-timeout=*)
@@ -613,6 +624,17 @@ run_tmux() {
 
 main() {
 	parse_runner_args "$@"
+	if [[ -n "$POLICY_FILE" ]]; then
+		if [[ "$RUN_SETUP" != true ]]; then
+			echo "--policy cannot be used with --no-setup: the policy is only applied during setup." >&2
+			exit 1
+		fi
+		if [[ ! -f "$POLICY_FILE" ]]; then
+			echo "Policy file not found: $POLICY_FILE" >&2
+			exit 1
+		fi
+		POLICY_FILE="$(cd "$(dirname "$POLICY_FILE")" && pwd)/$(basename "$POLICY_FILE")"
+	fi
 	validate_selection
 	check_and_prepare_ports
 	prepare_test

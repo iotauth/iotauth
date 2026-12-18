@@ -1,0 +1,238 @@
+{
+  "checks": [
+    {
+      "id": "HUMAN_PRESENCE",
+      "topology": "LOCAL",
+      "methods": [
+        {
+          "id": "CAMERA_PERSON",
+          "requirements": {
+            "requester": {
+              "sensors": ["CAMERA"]
+            }
+          },
+          "parameters": {
+            "min_confidence": "0.5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PROXIMITY",
+      "topology": "MUTUAL",
+      "methods": [
+        {
+          "id": "IR",
+          "requirements": {
+            "requester": {
+              "sensors": ["IR"],
+              "actuators": ["IR"]
+            },
+            "target": {
+              "sensors": ["IR"],
+              "actuators": ["IR"]
+            }
+          },
+          "parameters": {
+            "rounds": 128,
+            "success_threshold": 0.8,
+            "max_delay_us": 1300
+          }
+        },
+        {
+          "id": "LIFI",
+          "requirements": {
+            "requester": {
+              "sensors": ["LiFi"],
+              "actuators": ["LiFi"]
+            },
+            "target": {
+              "sensors": ["LiFi"],
+              "actuators": ["LiFi"]
+            }
+          },
+          "parameters": {
+            "rounds": 128,
+            "success_threshold": 0.8,
+            "max_delay_us": 2000
+          }
+        },
+        {
+          "id": "ULTRASOUND",
+          "requirements": {
+            "requester": {
+              "sensors": ["UltraSound"],
+              "actuators": ["UltraSound"]
+            },
+            "target": {
+              "sensors": ["UltraSound"],
+              "actuators": ["UltraSound"]
+            }
+          },
+          "parameters": {
+            "max_response_us": 2500000,
+            "response_timeout_ms": 5000
+          }
+        },
+        {
+          "id": "BLE_RSSI",
+          "requirements": {
+            "requester": {
+              "sensors": ["BLE"],
+              "actuators": ["BLE"]
+            },
+            "target": {
+              "sensors": ["BLE"],
+              "actuators": ["BLE"]
+            }
+          },
+          "parameters": {
+            "min_rssi_dbm": -60,
+            "samples": 20,
+            "timeout_ms": 10000
+          }
+        },
+        {
+          "id": "UWB",
+          "requirements": {
+            "requester": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            },
+            "target": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            }
+          },
+          "parameters": {
+            "max_distance_cm": 150,
+            "samples": 20,
+            "timeout_ms": 10000
+          }
+        },
+        {
+          "id": "WIFI_RSSI",
+          "requirements": {
+            "requester": {
+              "sensors": ["WiFi"],
+              "actuators": ["WiFi"]
+            },
+            "target": {
+              "sensors": ["WiFi"],
+              "actuators": ["WiFi"]
+            }
+          },
+          "parameters": {
+            "min_rssi_dbm": -60,
+            "samples": 20,
+            "interval_ms": 100
+          }
+        },
+        {
+          "id": "DUMMY",
+          "requirements": {},
+          "parameters": {}
+        }
+      ]
+    },
+    {
+      "id": "POSITION_IN_REGION",
+      "topology": "ANCHORED",
+      "methods": [
+        {
+          "id": "UWB_POSITION",
+          "requirements": {
+            "requester": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            },
+            "target": {
+              "sensors": ["UWB"],
+              "actuators": ["UWB"]
+            }
+          },
+          "parameters": {
+            "anchors": [
+              {"x_cm": 0, "y_cm": 0},
+              {"x_cm": 84, "y_cm": -89},
+              {"x_cm": 84, "y_cm": 97}
+            ],
+            "expected": {"x_cm": 107, "y_cm": 41},
+            "tolerance_cm": 50,
+            "samples": 15,
+            "timeout_ms": 8000
+          }
+        }
+      ]
+    },
+    {
+      "id": "SHARED_ACOUSTIC_ENVIRONMENT",
+      "topology": "MUTUAL",
+      "methods": [
+        {
+          "id": "AMBIENT_AUDIO",
+          "requirements": {
+            "requester": {
+              "sensors": ["Microphone"]
+            },
+            "target": {
+              "sensors": ["Microphone"]
+            }
+          },
+          "parameters": {
+            "recording_ms": 3000,
+            "similarity_threshold_milli": 300,
+            "max_lag_ms": 150,
+            "min_power_dbfs": -55
+          }
+        }
+      ]
+    },
+    {
+      "id": "TEMPERATURE_CHECK",
+      "topology": "LOCAL",
+      "methods": [
+        {
+          "id": "THERMOMETER",
+          "requirements": {
+            "target": {
+              "sensors": ["THERMOMETER"]
+            }
+          },
+          "parameters": {
+            "min_temperature_celsius": 18,
+            "max_temperature_celsius": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "HUMIDITY_CHECK",
+      "topology": "LOCAL",
+      "methods": [
+        {
+          "id": "HUMIDITY",
+          "requirements": {
+            "target": {
+              "sensors": ["Humidity"]
+            }
+          },
+          "parameters": {
+            "min_humidity": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "HANDSHAKE_TRANSPORT",
+      "topology": "MUTUAL",
+      "methods": [
+        {
+          "id": "TCP",
+          "requirements": {},
+          "parameters": {}
+        }
+      ]
+    }
+  ]
+}

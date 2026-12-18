@@ -32,8 +32,12 @@ import org.iot.auth.io.VariableLengthInt;
 import org.iot.auth.message.*;
 import org.iot.auth.util.ExceptionToString;
 import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 import org.iot.auth.db.bean.CommunicationPolicyTable;
+import org.iot.auth.challenge.FeasibleChallengeMatcher;
+import org.iot.auth.db.bean.PhysicalChallengeTable;
+import org.iot.auth.exception.PhysicalVerificationPlanException;
 
 import java.io.IOException;
 import java.security.*;
@@ -140,7 +144,7 @@ public abstract class EntityConnectionHandler {
             NoAvailableDistributionKeyException, TooManySessionKeysRequestedException, IOException,
             UseOfExpiredKeyException, SQLException, ClassNotFoundException, ParseException, UnrecognizedEntityException,
             CertificateEncodingException, InvalidSignatureException, InvalidNonceException,
-            InvalidSymmetricKeyOperationException
+            InvalidSymmetricKeyOperationException, PhysicalVerificationPlanException
     {
         Buffer buf = new Buffer(bytes);
         MessageType type = MessageType.fromByte(buf.getByte(0));
@@ -446,6 +450,11 @@ public abstract class EntityConnectionHandler {
             sendAuthAlert(AuthAlertCode.INVALID_SESSION_KEY_REQ);
             close();
         }
+        catch (PhysicalVerificationPlanException e) {
+            getLogger().info("PhysicalVerificationPlanException: " + e.getMessage());
+            sendAuthAlert(AuthAlertCode.INVALID_SESSION_KEY_REQ);
+            close();
+        }
         catch (RuntimeException e) {
             getLogger().info("RuntimeException: " + e.getMessage());
             sendAuthAlert(AuthAlertCode.INVALID_SESSION_KEY_REQ);
@@ -604,11 +613,13 @@ public abstract class EntityConnectionHandler {
      * @throws ClassNotFoundException When class is not found.
      * @throws InvalidSessionKeyTargetException If the target of session key request is not valid.
      * @throws TooManySessionKeysRequestedException If more keys requested than allowed for the entity.
+     * @throws PhysicalVerificationPlanException If a required physical presence check has no feasible
+     * verification mechanism.
      */
     private SessionKeysAndSpec processSessionKeyReq(
             RegisteredEntity requestingEntity, SessionKeyReqInternal sessionKeyReq, Buffer authNonce)
             throws IOException, ParseException, SQLException, ClassNotFoundException, InvalidSessionKeyTargetException,
-            TooManySessionKeysRequestedException, InvalidNonceException {
+            TooManySessionKeysRequestedException, InvalidNonceException, PhysicalVerificationPlanException {
         getLogger().debug("Sender entity: {}", sessionKeyReq.getEntityName());
 
         getLogger().debug("Received auth nonce: {}", sessionKeyReq.getAuthNonce().toHexString());
@@ -626,6 +637,8 @@ public abstract class EntityConnectionHandler {
         JSONObject purpose = sessionKeyReq.getPurpose();
         JSONObject requestContext = (purpose.containsKey("context") && purpose.get("context") instanceof JSONObject)
                 ? (JSONObject) purpose.get("context") : null;
+        JSONObject requestResources = (purpose.containsKey("resources") && purpose.get("resources") instanceof JSONObject)
+                ? (JSONObject) purpose.get("resources") : null;
         SessionKeyReqPurpose reqPurpose = new SessionKeyReqPurpose(purpose);
 
         SymmetricKeyCryptoSpec cryptoSpec = null;
@@ -635,51 +648,60 @@ public abstract class EntityConnectionHandler {
             case TARGET_GROUP:
             case FILE_SHARING_TEAM:
             case PUBLISH_TOPIC: {
-                CommunicationPolicy communicationPolicy = server.getCommunicationPolicy(requestingEntity.getGroup(),
-                        reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
-                if (communicationPolicy == null) {
-                    throw new InvalidSessionKeyTargetException("Unrecognized Purpose: " + purpose);
-                }
-                if (communicationPolicy.getExpiration() < currentTime){
-                    getLogger().info("Communication Policy has been expired!");
-                    String policyId = String.valueOf(communicationPolicy.getId());
-                    server.cleanExpiredCommunicationPolicies();
-                    getLogger().info("Expired policy has been removed!");
-                    throw new InvalidSessionKeyTargetException("Expired policy: " + policyId);
-                }
-                if (communicationPolicy.getContext() != null
-                        && !ContextVerifier.verifyContext(communicationPolicy.getContext(), requestContext)) {
-                    throw new InvalidSessionKeyTargetException(
-                            "Context verification failed for policy: " + purpose);
-                }
+                CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
+                        requestingEntity, reqPurpose, purpose, requestContext, currentTime);
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
+                // The policy, not the request, decides whether physical checks apply.
+                if (hasPhysicalPresenceChecks(communicationPolicy)) {
+                    List<RegisteredEntity> targetEntities =
+                            server.getRegisteredEntitiesByGroup((String) reqPurpose.getTarget());
+                    cryptoSpec = cryptoSpecWithPhysicalPlan(
+                            requestingEntity, requestResources, targetEntities, communicationPolicy, null);
+                }
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
                         new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
                 getLogger().debug("numKeys {}", sessionKeyReq.getNumKeys());
                 sessionKeyList = server.generateSessionKeys(requestingEntity.getName(),
-                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose);
+                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose, cryptoSpec);
+                break;
+            }
+            // Action: physical presence verification for an action the requesting entity performs,
+            // either alone (e.g., gripping an item; no target entity) or on a specific target entity
+            // named at request time (e.g., a locker identified by a scanned QR code) rather than by
+            // the communication policy itself.
+            case ACTION: {
+                CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
+                        requestingEntity, reqPurpose, purpose, requestContext, currentTime);
+
+                // Construct the verification plan first (throws if a required check has no feasible
+                // mechanism), so that no session key is issued when the plan cannot be constructed.
+                String targetEntityName = reqPurpose.getTargetEntityName();
+                List<RegisteredEntity> targetEntities = Collections.emptyList();
+                if (targetEntityName != null) {
+                    RegisteredEntity targetEntity = server.getRegisteredEntity(targetEntityName);
+                    if (targetEntity == null) {
+                        throw new InvalidSessionKeyTargetException(
+                                "Unknown target entity for action: " + targetEntityName);
+                    }
+                    targetEntities = Collections.singletonList(targetEntity);
+                }
+                cryptoSpec = cryptoSpecWithPhysicalPlan(requestingEntity, requestResources,
+                        targetEntities, communicationPolicy, (String) reqPurpose.getTarget());
+
+                // generate session keys
+                SessionKeyPurpose sessionKeyPurpose =
+                        new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget(),
+                                targetEntityName);
+                getLogger().debug("numKeys {}", sessionKeyReq.getNumKeys());
+                sessionKeyList = server.generateSessionKeys(requestingEntity.getName(),
+                        sessionKeyReq.getNumKeys(), communicationPolicy, sessionKeyPurpose, cryptoSpec);
                 break;
             }
             // If a subscribe-topic is specified, derive the keys from DB
             case SUBSCRIBE_TOPIC: {
-                CommunicationPolicy communicationPolicy = server.getCommunicationPolicy(requestingEntity.getGroup(),
-                        reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
-                if (communicationPolicy == null) {
-                    throw new InvalidSessionKeyTargetException("Unrecognized Purpose: " + purpose);
-                }
-                if (communicationPolicy.getExpiration() < currentTime){
-                    getLogger().info("Communication Policy has been expired!");
-                    String policyId = String.valueOf(communicationPolicy.getId());
-                    server.cleanExpiredCommunicationPolicies();
-                    getLogger().info("Expired policy has been removed!");
-                    throw new InvalidSessionKeyTargetException("Expired policy: " + policyId);
-                }
-                if (communicationPolicy.getContext() != null
-                        && !ContextVerifier.verifyContext(communicationPolicy.getContext(), requestContext)) {
-                    throw new InvalidSessionKeyTargetException(
-                            "Context verification failed for policy: " + purpose);
-                }
+                CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
+                        requestingEntity, reqPurpose, purpose, requestContext, currentTime);
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
                 SessionKeyPurpose sessionKeyPurpose =
                         new SessionKeyPurpose(reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
@@ -768,23 +790,8 @@ public abstract class EntityConnectionHandler {
                 break;
             }
             case DELEGATION: {
-                CommunicationPolicy communicationPolicy = server.getCommunicationPolicy(requestingEntity.getGroup(),
-                        reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
-                if (communicationPolicy == null) {
-                    throw new InvalidSessionKeyTargetException("Unrecognized Purpose: " + purpose);
-                }
-                if (communicationPolicy.getExpiration() < currentTime){
-                    getLogger().info("Communication Policy has been expired!");
-                    String policyId = String.valueOf(communicationPolicy.getId());
-                    server.cleanExpiredCommunicationPolicies();
-                    getLogger().info("Expired policy has been removed!");
-                    throw new InvalidSessionKeyTargetException("Expired policy: " + policyId);
-                }
-                if (communicationPolicy.getContext() != null
-                        && !ContextVerifier.verifyContext(communicationPolicy.getContext(), requestContext)) {
-                    throw new InvalidSessionKeyTargetException(
-                            "Context verification failed for policy: " + purpose);
-                }
+                CommunicationPolicy communicationPolicy = validateAndGetCommunicationPolicy(
+                        requestingEntity, reqPurpose, purpose, requestContext, currentTime);
                 cryptoSpec = communicationPolicy.getSessionCryptoSpec();
                 // generate session keys
                 SessionKeyPurpose sessionKeyPurpose =
@@ -802,6 +809,147 @@ public abstract class EntityConnectionHandler {
         }
 
         return new SessionKeysAndSpec(sessionKeyList, cryptoSpec);
+    }
+
+    /**
+     * Common helper to look up and validate expiration and context of CommunicationPolicy for a session key request.
+     */
+    private CommunicationPolicy validateAndGetCommunicationPolicy(
+            RegisteredEntity requestingEntity, SessionKeyReqPurpose reqPurpose, JSONObject purpose,
+            JSONObject requestContext, long currentTime)
+            throws InvalidSessionKeyTargetException, SQLException, PhysicalVerificationPlanException {
+        CommunicationPolicy communicationPolicy = server.getCommunicationPolicy(requestingEntity.getGroup(),
+                reqPurpose.getTargetType(), (String)reqPurpose.getTarget());
+        if (communicationPolicy == null) {
+            throw new InvalidSessionKeyTargetException("Unrecognized Purpose: " + purpose);
+        }
+        if (communicationPolicy.getExpiration() < currentTime){
+            getLogger().info("Communication Policy has been expired!");
+            String policyId = String.valueOf(communicationPolicy.getId());
+            server.cleanExpiredCommunicationPolicies();
+            getLogger().info("Expired policy has been removed!");
+            throw new InvalidSessionKeyTargetException("Expired policy: " + policyId);
+        }
+        if (communicationPolicy.getContext() != null
+                && !ContextVerifier.verifyContext(communicationPolicy.getContext(), requestContext)) {
+            throw new InvalidSessionKeyTargetException(
+                    "Context verification failed for policy: " + purpose);
+        }
+        // Only Group and Action requests get a verification plan. Any other request type would be
+        // issued a key without the policy's physical presence checks.
+        if (hasPhysicalPresenceChecks(communicationPolicy)
+                && reqPurpose.getTargetType() != CommunicationTargetType.TARGET_GROUP
+                && reqPurpose.getTargetType() != CommunicationTargetType.ACTION) {
+            throw new PhysicalVerificationPlanException(
+                    "Physical presence checks are not supported for target type " + reqPurpose.getTargetType());
+        }
+        return communicationPolicy;
+    }
+
+    /**
+     * Whether the policy's context asks for any physical presence check (required, target-local
+     * or requester-local). A context that does not parse counts as asking, so the matcher
+     * rejects it instead of the checks being skipped.
+     */
+    private static boolean hasPhysicalPresenceChecks(CommunicationPolicy policy) {
+        String context = policy.getContext();
+        if (context == null || context.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            Object parsed = new JSONParser().parse(context);
+            if (!(parsed instanceof JSONObject)) {
+                return true;
+            }
+            JSONObject contextObj = (JSONObject) parsed;
+            return contextObj.containsKey("PhysicalPresenceRequirements")
+                    || contextObj.containsKey("TargetLocalChecks")
+                    || contextObj.containsKey("RequesterLocalChecks");
+        } catch (ParseException e) {
+            return true;
+        }
+    }
+
+    /**
+     * The policy's session crypto spec carrying the physical verification plan for this request.
+     * The plan is constructed before any key is generated, so no session key is issued when it
+     * cannot be constructed.
+     */
+    private SymmetricKeyCryptoSpec cryptoSpecWithPhysicalPlan(
+            RegisteredEntity requestingEntity,
+            JSONObject requestResources,
+            List<RegisteredEntity> targetEntities,
+            CommunicationPolicy communicationPolicy,
+            String action) throws PhysicalVerificationPlanException, SQLException {
+        String challengeJson = determinePhysicalVerificationChallenge(
+                requestingEntity, requestResources, targetEntities, communicationPolicy, action);
+        SymmetricKeyCryptoSpec spec = communicationPolicy.getSessionCryptoSpec();
+        return new SymmetricKeyCryptoSpec(spec.getCipherAlgorithm(), spec.getCipherKeySize(),
+                spec.getMacAlgorithm(), challengeJson);
+    }
+
+    /**
+     * Determine structured physical presence challenge JSON for a session key request, given the
+     * resolved set of target entities (a whole group, a single named entity, or none for a solo
+     * action).
+     * @param requestingEntity Entity requesting the session key.
+     * @param requestResources Resources requested by entity (actuators, sensors).
+     * @param targetEntities Resolved target entities: a group's members, a single named entity, or
+     * empty for a solo action with no target entity.
+     * @param communicationPolicy Active communication policy.
+     * @param action The requested action for an Action request, or null.
+     * @return Formatted Challenge JSON string.
+     * @throws PhysicalVerificationPlanException If a required physical presence check has no feasible
+     * verification mechanism, so the verification plan cannot be constructed.
+     * @throws SQLException If the physical challenge catalog cannot be read.
+     */
+    @SuppressWarnings("unchecked")
+    private String determinePhysicalVerificationChallenge(
+            RegisteredEntity requestingEntity,
+            JSONObject requestResources,
+            List<RegisteredEntity> targetEntities,
+            CommunicationPolicy communicationPolicy,
+            String action) throws PhysicalVerificationPlanException, SQLException {
+
+        List<PhysicalChallengeTable> physicalChallenges = server.getPhysicalChallenges();
+
+        JSONObject feasibleSet = FeasibleChallengeMatcher.computeFeasibleChallenges(
+                requestingEntity, requestResources, targetEntities,
+                communicationPolicy,
+                physicalChallenges);
+        // The plan names the action it was issued for. A target named in an Action request can
+        // then refuse a key issued for another action, whose policy may require other checks.
+        if (action != null) {
+            feasibleSet.put("action", action);
+        }
+
+        getLogger().info("Verification plan for {}: {}", requestingEntity.getName(),
+                FeasibleChallengeMatcher.redactSecrets(feasibleSet.toJSONString()));
+
+        Object verificationPlanObj = feasibleSet.get("verificationPlan");
+        if (verificationPlanObj instanceof JSONObject) {
+            JSONObject verificationPlan = (JSONObject) verificationPlanObj;
+            for (Object checkID : verificationPlan.keySet()) {
+                JSONObject checkObj = (JSONObject) verificationPlan.get(checkID);
+                if (checkObj.get("selectedMethod") == null) {
+                    throw new PhysicalVerificationPlanException(
+                            "No feasible verification mechanism for physical presence check '" + checkID
+                            + "' requested by " + requestingEntity.getName());
+                }
+            }
+        }
+
+        // Independent of the physical presence checks above: if this request targets one or more
+        // entities, a handshake transport must also have been resolved, or there is no way to
+        // actually reach them.
+        Object handshakeTransportObj = feasibleSet.get("handshakeTransport");
+        if (handshakeTransportObj instanceof JSONObject
+                && ((JSONObject) handshakeTransportObj).get("selectedMethod") == null) {
+            throw new PhysicalVerificationPlanException(
+                    "No feasible handshake transport for request by " + requestingEntity.getName());
+        }
+
+        return feasibleSet.toJSONString();
     }
 
     /**

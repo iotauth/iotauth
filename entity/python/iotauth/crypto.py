@@ -13,7 +13,12 @@ from .keys import DistributionKey
 AES_128_KEY_SIZE = 16
 AES_128_CBC_IV_SIZE = 16
 AES_128_CTR_IV_SIZE = 16
+# AES-GCM uses a 12-byte nonce. As in the C and C++ APIs, the message still
+# has a 16-byte IV field, and only its first 12 bytes are the nonce. The field
+# stays 16 bytes so that every AES-128 mode has the same message format as the
+# C API, which always writes a 16-byte IV.
 AES_128_GCM_IV_SIZE = 12
+AES_128_GCM_IV_FIELD_SIZE = 16
 AES_GCM_TAG_SIZE = 12
 HMAC_SHA256_SIZE = 32
 
@@ -354,7 +359,7 @@ def _decrypt_aes(
     decryptor = cipher.decryptor()
     try:
         plaintext = decryptor.update(ciphertext) + decryptor.finalize()
-    except ValueError as exc:
+    except (ValueError, crypto["InvalidTag"]) as exc:
         raise MessageIntegrityError("AES authenticated decryption failed") from exc
 
     if mode == "AES_128_CBC":
@@ -385,7 +390,9 @@ def _cipher(
         return Cipher(algorithms.AES(key), modes.CTR(iv))
     if mode == "AES_128_GCM":
         gcm_mode = (
-            modes.GCM(iv) if encrypting else modes.GCM(iv, tag, min_tag_length=AES_GCM_TAG_SIZE)
+            modes.GCM(iv[:AES_128_GCM_IV_SIZE])
+            if encrypting
+            else modes.GCM(iv[:AES_128_GCM_IV_SIZE], tag, min_tag_length=AES_GCM_TAG_SIZE)
         )
         return Cipher(algorithms.AES(key), gcm_mode)
     raise UnsupportedCryptoError(f"Unsupported encryption mode: {mode}")
@@ -414,7 +421,7 @@ def _iv_size(mode: str) -> int:
     if mode == "AES_128_CTR":
         return AES_128_CTR_IV_SIZE
     if mode == "AES_128_GCM":
-        return AES_128_GCM_IV_SIZE
+        return AES_128_GCM_IV_FIELD_SIZE
     raise UnsupportedCryptoError(f"Unsupported encryption mode: {mode}")
 
 
@@ -438,7 +445,7 @@ def _require_rsa_private_key(private_key: Any, crypto: dict[str, Any]) -> None:
 
 def _load_crypto_backend() -> dict[str, Any]:
     try:
-        from cryptography.exceptions import InvalidSignature
+        from cryptography.exceptions import InvalidSignature, InvalidTag
         from cryptography.hazmat.primitives import hashes, hmac
         from cryptography.hazmat.primitives import padding as padding_sym
         from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -451,6 +458,7 @@ def _load_crypto_backend() -> dict[str, Any]:
     return {
         "Cipher": Cipher,
         "InvalidSignature": InvalidSignature,
+        "InvalidTag": InvalidTag,
         "algorithms": algorithms,
         "hashes": hashes,
         "hmac": hmac,
