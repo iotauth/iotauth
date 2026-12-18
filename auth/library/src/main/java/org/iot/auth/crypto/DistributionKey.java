@@ -33,20 +33,10 @@ public class DistributionKey extends SymmetricKey {
     public static final int DIST_KEY_EXPIRATION_TIME_SIZE = 6;
 
     public DistributionKey(SymmetricKeyCryptoSpec cryptoSpec, long expirationTime, Buffer serializedKeyVal) {
-        super(requireMac(cryptoSpec), expirationTime, serializedKeyVal);
+        super(cryptoSpec, expirationTime, serializedKeyVal);
     }
     public DistributionKey(SymmetricKeyCryptoSpec cryptoSpec, long expirationTime) {
-        super(requireMac(cryptoSpec), new Date().getTime() + expirationTime);
-    }
-
-    /**
-     * Messages under a distribution key always carry a MAC, so its spec cannot use NONE.
-     */
-    public static SymmetricKeyCryptoSpec requireMac(SymmetricKeyCryptoSpec cryptoSpec) {
-        if (!cryptoSpec.hasMac()) {
-            throw new IllegalArgumentException("A distribution key needs a MAC: " + cryptoSpec.toSpecString());
-        }
-        return cryptoSpec;
+        super(cryptoSpec, new Date().getTime() + expirationTime);
     }
 
     public DistributionKey makeMacOnly() {
@@ -55,7 +45,7 @@ public class DistributionKey extends SymmetricKey {
     }
     public String toString() {
         return "Expiration Time: " + getExpirationTime() + "\tCipherKey: " + getCipherKeyVal().toHexString() +
-                "\tMacKey: " + getMacKeyVal().toHexString();
+                "\tMacKey: " + (getMacKeyVal() == null ? "none" : getMacKeyVal().toHexString());
     }
     public Buffer serialize() {
         Buffer buf = new Buffer(DIST_KEY_EXPIRATION_TIME_SIZE);

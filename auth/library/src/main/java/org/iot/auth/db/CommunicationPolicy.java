@@ -32,6 +32,7 @@ public class CommunicationPolicy {
         this.maxNumSessionKeyOwners = communicationPolicyTable.getMaxNumSessionKeyOwners();
 
         this.sessionCryptoSpec = SymmetricKeyCryptoSpec.fromSpecString(communicationPolicyTable.getSessionCryptoSpec());
+        this.sessionCryptoSpec.warnIfNoMac("session keys of policy " + this.id, false);
 
         this.absValidity = communicationPolicyTable.getAbsValidity();
         this.relValidity = communicationPolicyTable.getRelValidity();
