@@ -16,12 +16,21 @@
 package org.iot.auth.crypto;
 
 import org.json.simple.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * A class for symmetric key cryptography specifications
+ * A class for symmetric key cryptography specifications, written as "CIPHER:MAC" such as "AES-128-CBC:SHA256".
+ * <p>
+ * Encryption-only crypto specs are a supported feature: a MAC of "NONE" (such as "AES-128-CTR:NONE") means
+ * messages are encrypted but carry no MAC tag, which saves the tag and the MAC computation on constrained devices.
+ * Such messages are not integrity protected unless the cipher itself authenticates them (AES-128-GCM does).
+ * Because skipping the MAC is easy to do by mistake, Auth logs a warning for each encryption-only spec it loads.
+ * The cipher cannot be NONE.
  * @author Hokeun Kim
  */
 public class SymmetricKeyCryptoSpec extends CryptoSpec {
+    private static final Logger logger = LoggerFactory.getLogger(SymmetricKeyCryptoSpec.class);
 
     private enum key {
         cipher,
@@ -50,7 +59,7 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
 
     public static SymmetricKeyCryptoSpec fromJSONObject(JSONObject jsonObject) {
         CryptoAlgoKeySize cipherAlgoKeySize = fromJSCryptoAlgo((String)jsonObject.get(key.cipher.toString()));
-        CryptoAlgoKeySize hashAlgoKeySize = fromJSCryptoAlgo((String)jsonObject.get(key.mac.toString()));
+        CryptoAlgoKeySize hashAlgoKeySize = fromJSMacAlgo((String)jsonObject.get(key.mac.toString()));
 
         return new SymmetricKeyCryptoSpec(cipherAlgoKeySize.getCryptoAlgo(), cipherAlgoKeySize.getKeySize(),
                 hashAlgoKeySize.getCryptoAlgo());
@@ -61,13 +70,37 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
         String cipherAlgo = stringArray[0];
         String hashAlgo = stringArray[1];
         CryptoAlgoKeySize retCipher = fromJSCryptoAlgo(cipherAlgo);
-        CryptoAlgoKeySize retHash = fromJSCryptoAlgo(hashAlgo);
+        CryptoAlgoKeySize retHash = fromJSMacAlgo(hashAlgo);
 
         return new SymmetricKeyCryptoSpec(retCipher.getCryptoAlgo(), retCipher.getKeySize(), retHash.getCryptoAlgo());
     }
 
     public String toSpecString() {
-        return toJavaScriptSpecString(cipherAlgorithm, cipherKeySize) + ":" + toJavaScriptSpecString(macAlgorithm, -1);
+        return toJavaScriptSpecString(cipherAlgorithm, cipherKeySize) + ":" + toJavaScriptMacString(macAlgorithm);
+    }
+    /**
+     * @return Whether this spec has a MAC; false for "NONE".
+     */
+    public boolean hasMac() {
+        return !macAlgorithm.equals("");
+    }
+
+    /**
+     * Logs a warning if this spec is encryption only (its MAC is NONE), so the user can check that skipping
+     * the MAC was intended and not an oversight.
+     * @param usage What this spec is used for, such as "session keys of policy 3".
+     * @param isDistributionKey Whether this spec is for a distribution key.
+     */
+    public void warnIfNoMac(String usage, boolean isDistributionKey) {
+        if (hasMac()) {
+            return;
+        }
+        logger.warn("The crypto spec {} for {} has no MAC (encryption only). If this is intended, "
+                + "ignore this warning; otherwise, set a MAC such as SHA256.", toSpecString(), usage);
+        if (isDistributionKey) {
+            logger.warn("The C and Node.js entities in this repository always use a MAC for messages under "
+                    + "a distribution key, and Auth migration needs one, so {} will not work with them.", usage);
+        }
     }
     public String getCipherAlgorithm() {
         return cipherAlgorithm;
@@ -86,7 +119,7 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
     public JSONObject toJSONObject() {
         JSONObject object = new JSONObject();
         object.put(key.cipher, toJavaScriptSpecString(cipherAlgorithm, cipherKeySize));
-        object.put(key.mac, toJavaScriptSpecString(macAlgorithm, -1));
+        object.put(key.mac, toJavaScriptMacString(macAlgorithm));
         return object;
     }
 
@@ -94,10 +127,19 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
             return "Cipher: " + cipherAlgorithm + "\tCipherKeySize: " + cipherKeySize + "\tMAC Algorithm: " + macAlgorithm;
     }
 
+    private static final String MAC_NONE = "NONE";
+
     private String cipherAlgorithm;
     private int cipherKeySize;
     private String macAlgorithm;
     private int macKeySize;
+
+    private static String toJavaScriptMacString(String macAlgo) {
+        if (macAlgo.equals("")) {
+            return MAC_NONE;
+        }
+        return toJavaScriptSpecString(macAlgo, -1);
+    }
 
     private static String toJavaScriptSpecString(String cryptoAlgo, int keySize) {
         if (cryptoAlgo.equals("")) {
@@ -132,7 +174,10 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
     }
 
     private static int getMacAlgoKeySize(String macAlgo) {
-        if (macAlgo.equals("HmacSHA256")) {
+        if (macAlgo.equals("")) {
+            return 0;
+        }
+        else if (macAlgo.equals("HmacSHA256")) {
             return 32;
         }
         else {
@@ -190,5 +235,13 @@ public class SymmetricKeyCryptoSpec extends CryptoSpec {
             return new CryptoAlgoKeySize("HmacSHA256");
         }
         throw new IllegalArgumentException("No such JS crypto algorithm: " + jsCryptoAlgo);
+    }
+
+    // NONE is only accepted as the MAC.
+    private static CryptoAlgoKeySize fromJSMacAlgo(String jsMacAlgo) {
+        if (MAC_NONE.equals(jsMacAlgo)) {
+            return new CryptoAlgoKeySize();
+        }
+        return fromJSCryptoAlgo(jsMacAlgo);
     }
 }

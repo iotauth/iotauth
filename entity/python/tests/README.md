@@ -11,6 +11,8 @@ python -m unittest discover -s tests -v
 ## `test_auth_service.py`
 
 - `test_public_key_request_mode_sends_public_key_encrypted_message` verifies that an entity without a distribution key sends the public-key-protected session-key request type.
+- `test_session_keys_follow_auth_crypto_spec` verifies that each session key takes its cipher and MAC from Auth's cryptoSpec, including `"mac":"NONE"` for no HMAC.
+- `test_unsupported_auth_crypto_spec_is_rejected` verifies that an unknown cipher or MAC in Auth's cryptoSpec rejects the keys.
 - `test_session_key_response_adds_keys_to_cache` verifies that session keys returned by Auth are stored in the context cache.
 - `test_response_with_distribution_key_updates_context` verifies that a distribution key returned by Auth is saved for future requests.
 - `test_missing_or_expired_permanent_distribution_key_raises_credential_error` verifies that permanent-key mode rejects missing or expired distribution keys with `CredentialError`.
@@ -27,6 +29,7 @@ python -m unittest discover -s tests -v
 ## `test_crypto.py`
 
 - `test_hmac_detects_tampering` verifies that authenticated symmetric decryption rejects a modified ciphertext.
+- `test_gcm_envelope_matches_c_api` verifies that an AES-128-GCM envelope has the C API's layout (a 16-byte IV field, the ciphertext, a 12-byte tag) and that a modified tag is rejected.
 - `test_signature_verification_detects_tampering` verifies that RSA signature validation rejects modified data.
 - `test_encrypt_and_sign_envelope_round_trip` verifies that an Auth request envelope can be encrypted, signed, verified, and decrypted correctly.
 

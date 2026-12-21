@@ -108,7 +108,11 @@ run_setup() {
 	(
 		cd "$SST_ROOT/examples"
 		run_step ./cleanAll.sh
-		run_step ./generateAll.sh -p "$AUTH_PASSWORD"
+		if [[ -n "${POLICY_FILE:-}" ]]; then
+			run_step ./generateAll.sh -p "$AUTH_PASSWORD" -po "$POLICY_FILE"
+		else
+			run_step ./generateAll.sh -p "$AUTH_PASSWORD"
+		fi
 	)
 }
 

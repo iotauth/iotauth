@@ -38,6 +38,7 @@ import java.util.Date;
  * This class specifies symmetric keys, including encryption key and MAC key.
  * Also specifies cryptography specs to be used for symmetric keys.
  * If cipherKeyVal is null, then it uses MAC only.
+ * If the crypto spec's MAC is NONE, then it uses encryption only (see {@link SymmetricKeyCryptoSpec}).
  * @author Hokeun Kim
  */
 public class SymmetricKey {
@@ -150,6 +151,9 @@ public class SymmetricKey {
     }
 
     private static Buffer generateMacKeyValue(SymmetricKeyCryptoSpec cryptoSpec) {
+        if (!cryptoSpec.hasMac()) {
+            return null;
+        }
         KeyGenerator keyGenerator;
         try {
             keyGenerator = KeyGenerator.getInstance(cryptoSpec.getMacAlgorithm());
@@ -166,7 +170,7 @@ public class SymmetricKey {
         if (isExpired()) {
             throw new UseOfExpiredKeyException("Trying to use an expired key!");
         }
-        Mac mac = newMac();
+        Mac mac = macOrThrow();
         Buffer buffer = new Buffer(input);
         Buffer tag = new Buffer(mac.doFinal(input.getRawBytes()));
         buffer.concat(tag);
@@ -177,7 +181,7 @@ public class SymmetricKey {
         if (isExpired()) {
             throw new UseOfExpiredKeyException("Trying to use an expired key!");
         }
-        Mac mac = newMac();
+        Mac mac = macOrThrow();
         Buffer data = input.slice(0, input.length() - mac.getMacLength());
         Buffer receivedTag = input.slice(input.length() - mac.getMacLength());
         Buffer computedTag = new Buffer(mac.doFinal(data.getRawBytes()));
@@ -209,8 +213,10 @@ public class SymmetricKey {
             byteArrayOutputStream.write(cipher.doFinal(input.getRawBytes()));
             Buffer buffer = new Buffer(byteArrayOutputStream.toByteArray());
 
-            Buffer tag = new Buffer(mac.doFinal(buffer.getRawBytes()));
-            buffer.concat(tag);
+            if (mac != null) {
+                Buffer tag = new Buffer(mac.doFinal(buffer.getRawBytes()));
+                buffer.concat(tag);
+            }
             return buffer;
         }
         catch (InvalidKeyException | IOException | BadPaddingException
@@ -220,7 +226,27 @@ public class SymmetricKey {
         }
     }
 
+    /**
+     * For operations that only work with a MAC, such as checking a migration token.
+     * @return A MAC object for this key.
+     * @throws IllegalStateException if this key's crypto spec is encryption only (MAC is NONE).
+     */
+    private Mac macOrThrow() {
+        Mac mac = newMac();
+        if (mac == null) {
+            throw new IllegalStateException("This operation needs a MAC, but the key's crypto spec is "
+                    + cryptoSpec.toSpecString() + " (encryption only).");
+        }
+        return mac;
+    }
+
+    /**
+     * @return A MAC object for this key, or null if its crypto spec has no MAC.
+     */
     private Mac newMac() {
+        if (!cryptoSpec.hasMac()) {
+            return null;
+        }
         try {
             Mac m = Mac.getInstance(cryptoSpec.getMacAlgorithm());
             SecretKey macKey = new SecretKeySpec(macKeyVal.getRawBytes(), m.getAlgorithm());
@@ -264,11 +290,14 @@ public class SymmetricKey {
         Cipher cipher = newCipher();
         SecretKey cipherKey = newCipherKey(cipher);
 
-        Buffer encrypted = input.slice(0, input.length() - mac.getMacLength());
-        Buffer receivedTag = input.slice(input.length() - mac.getMacLength());
-        Buffer computedTag = new Buffer(mac.doFinal(encrypted.getRawBytes()));
-        if (!receivedTag.equals(computedTag)) {
-            throw new InvalidMacException("MAC of session key request is NOT correct!");
+        Buffer encrypted = input;
+        if (mac != null) {
+            encrypted = input.slice(0, input.length() - mac.getMacLength());
+            Buffer receivedTag = input.slice(input.length() - mac.getMacLength());
+            Buffer computedTag = new Buffer(mac.doFinal(encrypted.getRawBytes()));
+            if (!receivedTag.equals(computedTag)) {
+                throw new InvalidMacException("MAC of session key request is NOT correct!");
+            }
         }
 
         int blockSize = cipher.getBlockSize();

@@ -36,10 +36,6 @@
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },
-            "sessionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
             "backupToAuthIds": [],
             "targetServerInfoList": [
                 {
@@ -67,10 +63,6 @@
             "netName": "net1",
             "credentialPrefix": "Net1.roverAgent",
             "distributionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
-            "sessionCryptoSpec": {
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },
@@ -104,10 +96,6 @@
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },
-            "sessionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
             "backupToAuthIds": [],
             "targetServerInfoList": [
                 {
@@ -135,10 +123,6 @@
             "netName": "net1",
             "credentialPrefix": "Net1.forkliftAgent",
             "distributionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
-            "sessionCryptoSpec": {
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },
@@ -172,10 +156,6 @@
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },
-            "sessionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
             "backupToAuthIds": [],
             "host": "127.0.0.1",
             "port": 21100
@@ -190,10 +170,6 @@
             "netName": "net1",
             "credentialPrefix": "Net1.targetItem",
             "distributionCryptoSpec": {
-                "cipher": "AES-128-CBC",
-                "mac": "SHA256"
-            },
-            "sessionCryptoSpec": {
                 "cipher": "AES-128-CBC",
                 "mac": "SHA256"
             },

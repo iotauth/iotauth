@@ -28,7 +28,6 @@ REQUIRED_KEYS = {
     "entityInfo.name",
     "entityInfo.number_key",
     "authInfo.id",
-    "sessionKey.encryptionMode",
     "auth.ip.address",
     "auth.port.number",
     "entity.server.ip.address",
@@ -43,7 +42,6 @@ RSA_CREDENTIAL_KEYS = {
 
 OPTIONAL_KEYS = {
     "entityInfo.purpose",
-    "HmacMode",
     "PermanentDistKeyMode",
     "distKey.encryptionMode",
     "distKey.cipherkey.path",
@@ -89,9 +87,7 @@ class SessionConfig:
     """Transport and cryptographic settings used for secure sessions."""
 
     protocol: str
-    encryption_mode: str
     distribution_encryption_mode: str
-    hmac_enabled: bool = True
     permanent_distribution_key: bool = False
 
 
@@ -245,11 +241,7 @@ def _load_json_config(config_path: Path, text: str, *, validate_paths: bool) -> 
         else None
     )
 
-    session_crypto = _require(crypto_info, "sessionCryptoSpec", "cryptoInfo")
     dist_crypto = _require(crypto_info, "distributionCryptoSpec", "cryptoInfo")
-
-    session_cipher_raw = _require(session_crypto, "cipher", "cryptoInfo.sessionCryptoSpec")
-    encryption_mode = _normalize_cipher(session_cipher_raw, "cryptoInfo.sessionCryptoSpec.cipher")
 
     dist_cipher_raw = _require(dist_crypto, "cipher", "cryptoInfo.distributionCryptoSpec")
     distribution_encryption_mode = _normalize_cipher(
@@ -322,9 +314,7 @@ def _load_json_config(config_path: Path, text: str, *, validate_paths: bool) -> 
         ),
         session=SessionConfig(
             protocol=protocol,
-            encryption_mode=encryption_mode,
             distribution_encryption_mode=distribution_encryption_mode,
-            hmac_enabled=True,
             permanent_distribution_key=permanent_dist_key,
         ),
         purposes=purposes,
@@ -396,14 +386,11 @@ def _load_properties_config(config_path: Path, text: str, *, validate_paths: boo
         supported = ", ".join(sorted(SUPPORTED_PROTOCOLS))
         raise ConfigError(f"Unsupported network.protocol {protocol!r}; supported: {supported}")
 
-    encryption_mode = _parse_encryption_mode(raw, "sessionKey.encryptionMode")
     distribution_encryption_mode = (
         _parse_encryption_mode(raw, "distKey.encryptionMode")
         if "distKey.encryptionMode" in raw
-        else encryption_mode
+        else "AES_128_CBC"
     )
-
-    hmac_enabled = _parse_on_off(raw.get("HmacMode", "on"), "HmacMode")
 
     auth_public_key = (
         _resolve_path(
@@ -452,9 +439,7 @@ def _load_properties_config(config_path: Path, text: str, *, validate_paths: boo
         ),
         session=SessionConfig(
             protocol=protocol,
-            encryption_mode=encryption_mode,
             distribution_encryption_mode=distribution_encryption_mode,
-            hmac_enabled=hmac_enabled,
             permanent_distribution_key=permanent_dist_key,
         ),
         purposes=purposes,

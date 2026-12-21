@@ -24,7 +24,6 @@ class LoadConfigTests(unittest.TestCase):
                         'entityInfo.purpose={"group":"Servers"}',
                         "entityInfo.number_key=3",
                         "authInfo.id=101",
-                        "sessionKey.encryptionMode=AES_128_CBC",
                         "authInfo.pubkey.path=auth.pem",
                         "entityInfo.privkey.path=entity.pem",
                         "auth.ip.address=127.0.0.1",
@@ -44,8 +43,7 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.auth.port, 21900)
             self.assertEqual(config.num_keys, 3)
             self.assertEqual(config.session.protocol, "TCP")
-            self.assertEqual(config.session.encryption_mode, "AES_128_CBC")
-            self.assertTrue(config.session.hmac_enabled)
+            self.assertEqual(config.session.distribution_encryption_mode, "AES_128_CBC")
             self.assertFalse(config.session.permanent_distribution_key)
             self.assertEqual(config.purposes, [{"group": "Servers"}])
             self.assertEqual(config.targets[0].host, "127.0.0.1")
@@ -109,7 +107,6 @@ class LoadConfigTests(unittest.TestCase):
             "entityInfo.name": "net1.client",
             "entityInfo.number_key": "3",
             "authInfo.id": "101",
-            "sessionKey.encryptionMode": "AES_128_CBC",
             "authInfo.pubkey.path": "auth.pem",
             "entityInfo.privkey.path": "entity.pem",
             "auth.ip.address": "127.0.0.1",
