@@ -319,9 +319,12 @@ public class SymmetricKey {
 
         int ivFieldSize = isGcm() ? GCM_IV_SIZE : cipher.getBlockSize();
         byte[] initVector = encrypted.slice(0, ivFieldSize).getRawBytes();
-        AlgorithmParameterSpec ivSpec = isGcm()
-                ? new GCMParameterSpec(GCM_TAG_SIZE * 8, initVector)
-                : new IvParameterSpec(initVector);
+        AlgorithmParameterSpec ivSpec;
+        if (isGcm()) {
+            ivSpec = new GCMParameterSpec(GCM_TAG_SIZE * 8, initVector);
+        } else {
+            ivSpec = new IvParameterSpec(initVector);
+        }
         try {
             cipher.init(Cipher.DECRYPT_MODE, cipherKey, ivSpec);
         } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {
