@@ -48,6 +48,15 @@ if (policyIdx !== -1) {
     console.log("Loaded policies from:", policyFile);
 }
 
+// Optionally read physical challenges file
+let challengesOverride = null;
+const challengeIdx = process.argv.indexOf("--challenges");
+if (challengeIdx !== -1) {
+    const challengesFile = process.argv[challengeIdx + 1];
+    challengesOverride = JSON.parse(fs.readFileSync(challengesFile, "utf8"));
+    console.log("Loaded physical challenges from:", challengesFile);
+}
+
 // basic directories
 const EXAMPLES_DIR = process.cwd() + '/';
 process.chdir('..');
@@ -91,6 +100,16 @@ function getRegisteredEntity(entity) {
             registeredEntity.PublicKeyCryptoSpec += (':DH-' + entity.diffieHellman);
         }
         registeredEntity.PublicKeyFile = 'entity_certs/' + entity.credentialPrefix + 'Cert.pem';
+    }
+    // Store physical resources (sensors and actuators) as a JSON string if defined in graph
+    if (entity.resources != null) {
+        registeredEntity.Resources = JSON.stringify(entity.resources);
+    }
+    // Store the entity's server address, if it is a connectable server (e.g. a locker), so Auth
+    // can hand it out as the target for a TCP handshake transport.
+    if (entity.host != null && entity.port != null) {
+        registeredEntity.Host = entity.host;
+        registeredEntity.Port = entity.port;
     }
     return registeredEntity;
 }
@@ -317,6 +336,33 @@ function addDelegationPolicy(list, requestingGroup, target, absoluteValidity, re
     });
 }
 
+// A policy's Context or Challenges, given as a JSON object or as a string holding one.
+function policyJsonObject(policy, key) {
+    var value = typeof policy[key] === 'string' ? JSON.parse(policy[key]) : policy[key];
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(key + ' of the policy for ' + policy.RequestingGroup + ' -> ' + policy.Target
+            + ' must be a JSON object');
+    }
+    return value;
+}
+
+// A policy file lists a policy's physical presence checks under Challenges, but Auth reads them
+// from the policy's Context. Move them there, keeping any Context the policy already has.
+function mergeChallengesIntoContext(policy) {
+    if (policy.Challenges == null) return;
+    var challenges = policyJsonObject(policy, 'Challenges');
+    var context = policy.Context == null || policy.Context === '' ? {} : policyJsonObject(policy, 'Context');
+    for (var key in challenges) {
+        if (Object.prototype.hasOwnProperty.call(context, key)) {
+            throw new Error('The policy for ' + policy.RequestingGroup + ' -> ' + policy.Target
+                + ' sets ' + key + ' in both Context and Challenges');
+        }
+        context[key] = challenges[key];
+    }
+    policy.Context = JSON.stringify(context);
+    delete policy.Challenges;
+}
+
 function generateCommunicationPolicyTables() {
     var policyList = [];
     if (policiesOverride) {
@@ -355,11 +401,25 @@ function generateCommunicationPolicyTables() {
         addServerClientPolicy(policyList, 'Node0', 'ResourceC', '1*day', '2*hour');
         addServerClientPolicy(policyList, 'Node0', 'ResourceD', '1*day', '2*hour');
     }
+    for (var i = 0; i < policyList.length; i++) {
+        mergeChallengesIntoContext(policyList[i]);
+    }
     for (var i = 0; i < authList.length; i++) {
         var auth = authList[i];
         var configFilePath = getAuthConfigDir(auth.id) + 'Auth' + auth.id + 'CommunicationPolicyTable.config';
         console.log('Writing Auth config to ' + configFilePath + ' ...');
         fs.writeFileSync(configFilePath, JSON2.stringify(policyList, null, '\t'), 'utf8');
+    }
+}
+
+function generatePhysicalChallengeTables() {
+    if (!challengesOverride) return;
+    let challengeList = challengesOverride.checks || challengesOverride;
+    for (var i = 0; i < authList.length; i++) {
+        var auth = authList[i];
+        var configFilePath = getAuthConfigDir(auth.id) + 'Auth' + auth.id + 'PhysicalChallengeTable.config';
+        console.log('Writing Auth config to ' + configFilePath + ' ...');
+        fs.writeFileSync(configFilePath, JSON2.stringify(challengeList, null, '\t'), 'utf8');
     }
 }
 
@@ -447,3 +507,4 @@ generateTrustedAuthTables();
 generatePropertiesFiles();
 generateFileSharingInfoTables();
 generateDelegationPrivilegeTables();
+generatePhysicalChallengeTables();
