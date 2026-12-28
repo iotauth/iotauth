@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.ByteArrayOutputStream;
@@ -32,6 +33,8 @@ import java.io.IOException;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.security.spec.AlgorithmParameterSpec;
 import java.util.Date;
 
 /**
@@ -47,6 +50,10 @@ public class SymmetricKey {
     private Date expirationTime;
     private SymmetricKeyCryptoSpec cryptoSpec;
     protected static final Logger logger = LoggerFactory.getLogger(SymmetricKey.class);
+    // As in the C API, AES-GCM has a 12-byte IV field (its nonce) and a 12-byte tag.
+    private static final int GCM_IV_SIZE = 12;
+    private static final int GCM_TAG_SIZE = 12;
+    private static final SecureRandom secureRandom = new SecureRandom();
     /**
      * Constructor with given key value
      * @param cryptoSpec Given cryptography specification for the symmetric key.
@@ -202,7 +209,13 @@ public class SymmetricKey {
         Cipher cipher = newCipher();
         SecretKey cipherKey = newCipherKey(cipher);
         try {
-            cipher.init(Cipher.ENCRYPT_MODE, cipherKey);
+            if (isGcm()) {
+                byte[] nonce = new byte[GCM_IV_SIZE];
+                secureRandom.nextBytes(nonce);
+                cipher.init(Cipher.ENCRYPT_MODE, cipherKey, new GCMParameterSpec(GCM_TAG_SIZE * 8, nonce));
+            } else {
+                cipher.init(Cipher.ENCRYPT_MODE, cipherKey);
+            }
 
             ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
             // write initialization vector first
@@ -219,7 +232,7 @@ public class SymmetricKey {
             }
             return buffer;
         }
-        catch (InvalidKeyException | IOException | BadPaddingException
+        catch (InvalidKeyException | InvalidAlgorithmParameterException | IOException | BadPaddingException
                 | IllegalBlockSizeException e) {
             logger.error("Exception {}", ExceptionToString.convertExceptionToStackTrace(e));
             throw new RuntimeException("Exception occurred while performing encryptAuthenticate!");
@@ -263,6 +276,10 @@ public class SymmetricKey {
         }
     }
 
+    private boolean isGcm() {
+        return cryptoSpec.getCipherAlgorithm().equals("AES/GCM/NoPadding");
+    }
+
     private Cipher newCipher() {
         try {
             Cipher cipher = Cipher.getInstance(cryptoSpec.getCipherAlgorithm());
@@ -300,9 +317,14 @@ public class SymmetricKey {
             }
         }
 
-        int blockSize = cipher.getBlockSize();
-        byte[] initVector = encrypted.slice(0, blockSize).getRawBytes();
-        IvParameterSpec ivSpec = new IvParameterSpec(initVector);
+        int ivFieldSize = isGcm() ? GCM_IV_SIZE : cipher.getBlockSize();
+        byte[] initVector = encrypted.slice(0, ivFieldSize).getRawBytes();
+        AlgorithmParameterSpec ivSpec;
+        if (isGcm()) {
+            ivSpec = new GCMParameterSpec(GCM_TAG_SIZE * 8, initVector);
+        } else {
+            ivSpec = new IvParameterSpec(initVector);
+        }
         try {
             cipher.init(Cipher.DECRYPT_MODE, cipherKey, ivSpec);
         } catch (InvalidKeyException | InvalidAlgorithmParameterException e) {

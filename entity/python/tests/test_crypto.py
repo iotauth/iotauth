@@ -42,22 +42,22 @@ class SymmetricCryptoTests(unittest.TestCase):
             symmetric_decrypt_authenticate(tampered, b"c" * 16, b"m" * 32, "AES_128_CBC", True)
 
     def test_gcm_envelope_matches_c_api(self):
-        # Like the C and C++ APIs: a 16-byte IV field, the ciphertext, and a
-        # 12-byte GCM tag. GCM uses the first 12 bytes of the IV field.
+        # Like the C and C++ APIs: a 12-byte IV field (the GCM nonce), the
+        # ciphertext, and a 12-byte GCM tag.
         envelope = symmetric_encrypt_authenticate(b"payload", b"c" * 16, None, "AES_128_GCM", False)
-        self.assertEqual(len(envelope), 16 + len(b"payload") + 12)
+        self.assertEqual(len(envelope), 12 + len(b"payload") + 12)
         self.assertEqual(
             symmetric_decrypt_authenticate(envelope, b"c" * 16, None, "AES_128_GCM", False),
             b"payload",
         )
 
         crypto = _load_crypto_backend()
-        iv_field = envelope[:16]
+        iv_field = envelope[:12]
         decryptor = crypto["Cipher"](
             crypto["algorithms"].AES(b"c" * 16),
-            crypto["modes"].GCM(iv_field[:12], envelope[-12:], min_tag_length=12),
+            crypto["modes"].GCM(iv_field, envelope[-12:], min_tag_length=12),
         ).decryptor()
-        self.assertEqual(decryptor.update(envelope[16:-12]) + decryptor.finalize(), b"payload")
+        self.assertEqual(decryptor.update(envelope[12:-12]) + decryptor.finalize(), b"payload")
 
         tampered = envelope[:-1] + bytes([envelope[-1] ^ 1])
         with self.assertRaises(MessageIntegrityError):
